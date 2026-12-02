@@ -57,7 +57,7 @@ public class Palette
 public class UITheme : MonoBehaviour
 {
     /// <summary>Text needs at least this much contrast against what's behind it to read easily</summary>
-    private const float MinContrast = 4.5f;
+    internal const float MinContrast = 4.5f;
 
     public Palette darkColors = new();
     public Palette lightColors = Palette.Light();
@@ -136,27 +136,36 @@ public class UITheme : MonoBehaviour
     {
         foreach ((string theme, Palette colors) in new[] { ("dark", darkColors), ("light", lightColors) })
         {
-            (string, Color, string, Color)[] pairs =
-            {
-                ("textPrimary", colors.textPrimary, "background", colors.background),
-                ("textPrimary", colors.textPrimary, "panel", colors.panel),
-                ("textPrimary", colors.textPrimary, "control", colors.control),
-                ("textSecondary", colors.textSecondary, "panel", colors.panel),
-                ("onAccent", colors.onAccent, "titleBar", colors.titleBar),
-                ("onAccent", colors.onAccent, "accent", colors.accent),
-            };
-
-            foreach ((string text, Color fore, string surface, Color back) in pairs)
-            {
-                float contrast = Contrast(fore, back);
-                if (contrast < MinContrast)
-                    Debug.LogWarning($"UITheme {theme}: {text} on {surface} has a contrast of {contrast:0.0}:1, under {MinContrast}:1 it's hard to read", this);
-            }
+            foreach (string problem in HardToRead(colors))
+                Debug.LogWarning($"UITheme {theme}: {problem}", this);
         }
     }
 
+    /// <summary>Each text colour of the palette that's hard to read on what's behind it, described</summary>
+    internal static List<string> HardToRead(Palette colors)
+    {
+        (string, Color, string, Color)[] pairs =
+        {
+            ("textPrimary", colors.textPrimary, "background", colors.background),
+            ("textPrimary", colors.textPrimary, "panel", colors.panel),
+            ("textPrimary", colors.textPrimary, "control", colors.control),
+            ("textSecondary", colors.textSecondary, "panel", colors.panel),
+            ("onAccent", colors.onAccent, "titleBar", colors.titleBar),
+            ("onAccent", colors.onAccent, "accent", colors.accent),
+        };
+
+        List<string> problems = new();
+        foreach ((string text, Color fore, string surface, Color back) in pairs)
+        {
+            float contrast = Contrast(fore, back);
+            if (contrast < MinContrast)
+                problems.Add($"{text} on {surface} has a contrast of {contrast:0.0}:1, under {MinContrast}:1 it's hard to read");
+        }
+        return problems;
+    }
+
     /// <returns>From 1 (the same colour) to 21 (black on white)</returns>
-    private static float Contrast(Color a, Color b)
+    internal static float Contrast(Color a, Color b)
     {
         float brighter = Mathf.Max(Brightness(a), Brightness(b));
         float darker = Mathf.Min(Brightness(a), Brightness(b));

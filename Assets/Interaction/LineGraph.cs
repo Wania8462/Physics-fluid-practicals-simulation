@@ -4,7 +4,7 @@ using UnityEngine.UI;
 /// <summary>A framed graph of one or more lines whose newest points are at the right edge, drawn into a texture</summary>
 public class LineGraph : RawImage
 {
-    private const int TextureWidth = 720, TextureHeight = 304;
+    internal const int TextureWidth = 720, TextureHeight = 304;
     /// <summary>How far each line reaches from its middle, in texels</summary>
     private const int LineRadius = 1, FrameRadius = 1;
 
@@ -20,6 +20,9 @@ public class LineGraph : RawImage
     // ponytail: redraws and uploads the whole texture for every new sample, draw into it incrementally if it shows in the profiler
     public void Show(Vector2[][] lines, float seconds, float low, float high)
     {
+        if (!(seconds > 0) || float.IsInfinity(seconds))
+            throw new System.ArgumentOutOfRangeException(nameof(seconds), seconds, "The graph has to span a number of seconds above 0.");
+
         if (target == null)
         {
             target = new Texture2D(TextureWidth, TextureHeight, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
@@ -35,15 +38,23 @@ public class LineGraph : RawImage
         DrawLine(0, 0, 0, top, FrameRadius, frameColor);
         DrawLine(right, 0, right, top, FrameRadius, frameColor);
 
+        // With no range, as when every value is the same, the lines go across the middle
+        float range = high - low;
         Vector2Int Plot(Vector2 point) => new(
             Mathf.RoundToInt((1 + point.x / seconds) * right),
-            Mathf.RoundToInt((point.y - low) / (high - low) * top));
+            Mathf.RoundToInt((range > 0 ? (point.y - low) / range : 0.5f) * top));
+
+        bool Plottable(Vector2 point) => !float.IsNaN(point.x) && !float.IsNaN(point.y) && !float.IsInfinity(point.x) && !float.IsInfinity(point.y);
 
         for (int line = 0; line < lines.Length; line++)
         {
             Vector2[] points = lines[line];
             for (int i = 1; i < points.Length; i++)
             {
+                // A point that isn't a number would plot millions of texels away, and take that long to draw
+                if (!Plottable(points[i - 1]) || !Plottable(points[i]))
+                    continue;
+
                 Vector2Int start = Plot(points[i - 1]), end = Plot(points[i]);
                 DrawLine(start.x, start.y, end.x, end.y, LineRadius, LineColors[line % LineColors.Length]);
             }

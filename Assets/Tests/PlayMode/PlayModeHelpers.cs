@@ -65,6 +65,16 @@ internal static class PlayModeHelpers
         return Object.FindObjectsByType<Window>(FindObjectsSortMode.InstanceID).Where(window => window && !window.IsClosing && window.Title.StartsWith(title)).ToArray();
     }
 
+    /// <summary>The title of the warning window</summary>
+    public const string Warning = "Warning";
+
+    /// <summary>The open warning's text, null when there's none</summary>
+    public static string WarningText()
+    {
+        Window warning = Windows(Warning).LastOrDefault();
+        return warning ? string.Join("\n", warning.fields.Where(f => f.fieldType == FieldType.Text).Select(f => f.name)) : null;
+    }
+
     /// <summary>Closes the windows and waits until they're gone</summary>
     public static IEnumerator Close(params Window[] windows)
     {

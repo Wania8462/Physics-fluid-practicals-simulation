@@ -89,23 +89,29 @@ public class ParticleCountBenchmark : MonoBehaviour
         "GPU,Particle count,Mean ms,Median ms,95th percentile ms,99th percentile ms,Max ms,Mean FPS\n";
 
     /// <summary>One CSV line: the particle count, then frame time statistics</summary>
-    private string Row(List<float> frameTimes)
-    {
-        float[] sorted = frameTimes.OrderBy(time => time).ToArray();
-        float mean = sorted.Average();
-        float Percentile(float p) => sorted[Mathf.Min((int)(p * sorted.Length), sorted.Length - 1)];
+    private string Row(List<float> frameTimes) => Row(SystemInfo.graphicsDeviceName, manager.numParticles, FrameStats.Of(frameTimes));
 
-        float[] values = { mean, Percentile(0.5f), Percentile(0.95f), Percentile(0.99f), sorted[^1], 1000 / mean };
+    /// <summary>One CSV line: the GPU, the particle count, then the frame time statistics</summary>
+    internal static string Row(string gpu, int particles, FrameStats stats)
+    {
+        float[] values = { stats.mean, stats.median, stats.percentile95, stats.percentile99, stats.max, 1000 / stats.mean };
 
         // Invariant culture, so decimals are always dots and don't clash with the commas
-        return $"{SystemInfo.graphicsDeviceName},{ShortCount(manager.numParticles)}," +
+        return $"{gpu},{ShortCount(particles)}," +
                string.Join(",", values.Select(value => value.ToString("0.###", CultureInfo.InvariantCulture))) + "\n";
     }
 
     /// <summary>A count like 25k or 2M</summary>
-    private static string ShortCount(int count) => count >= 1_000_000
-        ? (count / 1e6f).ToString("0.##", CultureInfo.InvariantCulture) + "M"
-        : count >= 1_000
-            ? (count / 1e3f).ToString("0.##", CultureInfo.InvariantCulture) + "k"
-            : count.ToString();
+    internal static string ShortCount(int count)
+    {
+        if (count < 1_000)
+            return count.ToString(CultureInfo.InvariantCulture);
+
+        // Just under a million rounds up to 1000k, which reads better as 1M
+        string thousands = (count / 1e3f).ToString("0.##", CultureInfo.InvariantCulture);
+        if (count < 1_000_000 && thousands != "1000")
+            return thousands + "k";
+
+        return (count / 1e6f).ToString("0.##", CultureInfo.InvariantCulture) + "M";
+    }
 }
