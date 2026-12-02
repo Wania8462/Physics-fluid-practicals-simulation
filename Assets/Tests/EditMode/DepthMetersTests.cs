@@ -26,19 +26,33 @@ public class DepthMetersTests
     [TearDown]
     public void DestroyRig() => rig.Dispose();
 
-    /// <summary>Feeds the meters these particle positions, recording the sample at this time when asked</summary>
+    /// <summary>A particle's weight in a column, as ColumnWeight in FluidMath3D.hlsl gives it</summary>
+    private static float ColumnWeight(float2 offset)
+    {
+        float2 weight = math.saturate(1 - math.abs(offset) / HalfWidth);
+        return weight.x * weight.y;
+    }
+
+    /// <summary>Feeds the meters the column sums these particles give, recording the sample at this time when asked</summary>
     private void Sample(float time, bool record, params float3[] particles)
     {
-        NativeArray<float4> positions = new(particles.Length, Allocator.Temp);
+        NativeArray<float> sums = new(DepthMeters.MaxMeters, Allocator.Temp);
         try
         {
-            for (int i = 0; i < particles.Length; i++)
-                positions[i] = new float4(particles[i], 0);
-            meters.FinishSample(positions, record, time);
+            for (int m = 0; m < DepthMeters.MaxMeters; m++)
+            {
+                if (!meters.Has(m)) continue;
+
+                float3 centre = meters.Position(m);
+                foreach (float3 particle in particles)
+                    sums[m] += ColumnWeight(particle.xz - centre.xz);
+            }
+
+            meters.FinishSample(sums, record, time);
         }
         finally
         {
-            positions.Dispose();
+            sums.Dispose();
         }
     }
 

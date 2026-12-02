@@ -32,31 +32,7 @@ public static class UISprites
     {
         int size = 2 * radius + 2;
         return Get(("rounded", radius, 0, corners), size, radius,
-            (x, y) => Inside(BoxDistance(x, y, size, 0, radius, corners)));
-    }
-
-    /// <summary>Only the edge of a rounded box, to be drawn sliced without its centre</summary>
-    public static Sprite Outline(int radius, int width)
-    {
-        int border = Mathf.Max(radius, width);
-        int size = 2 * border + 2;
-        return Get(("outline", radius, width, Corners.All), size, border, (x, y) =>
-        {
-            float distance = BoxDistance(x, y, size, 0, radius, Corners.All);
-            return Inside(distance) * Inside(-distance - width);
-        });
-    }
-
-    /// <summary>A rounded box that fades out over blur pixels around it, to be drawn sliced and that much bigger than what casts it</summary>
-    public static Sprite Shadow(int radius, int blur)
-    {
-        int border = radius + blur;
-        int size = 2 * border + 2;
-        return Get(("shadow", radius, blur, Corners.All), size, border, (x, y) =>
-        {
-            float fade = 1 - Mathf.Clamp01(BoxDistance(x, y, size, blur, radius, Corners.All) / blur);
-            return fade * fade;
-        });
+            (x, y) => Inside(BoxDistance(x, y, size, radius, corners)));
     }
 
     /// <summary>A tick</summary>
@@ -81,7 +57,7 @@ public static class UISprites
     public static Sprite CheckBox(int size, int radius)
     {
         return Get(("checkbox", size, radius, Corners.All), size, 0,
-            (x, y) => Inside(BoxDistance(x, y, size, 0, radius, Corners.All)) * (1 - Stroke(x, y, size, TickWidth, TickPoints)));
+            (x, y) => Inside(BoxDistance(x, y, size, radius, Corners.All)) * (1 - Stroke(x, y, size, TickWidth, TickPoints)));
     }
 
     /// <summary>The kept sprite, or a new square one drawn from how solid each pixel is</summary>
@@ -119,11 +95,10 @@ public static class UISprites
         return Mathf.Clamp01(0.5f - distance);
     }
 
-    /// <summary>How far a point is outside a box centred in the texture, negative when inside</summary>
-    /// <param name="inset">How far the box's sides are from the texture's</param>
-    private static float BoxDistance(float x, float y, int size, float inset, float radius, Corners corners)
+    /// <summary>How far a point is outside a box that fills the texture, negative when inside</summary>
+    private static float BoxDistance(float x, float y, int size, float radius, Corners corners)
     {
-        float half = size / 2f - inset;
+        float half = size / 2f;
         float fromMiddleX = Mathf.Abs(x - size / 2f), fromMiddleY = y - size / 2f;
         bool round = (corners & (fromMiddleY > 0 ? Corners.Top : Corners.Bottom)) != 0;
         float corner = round ? radius : 0;

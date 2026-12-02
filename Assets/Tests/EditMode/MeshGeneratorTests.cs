@@ -27,23 +27,6 @@ public class MeshGeneratorTests
         Assert.AreEqual(Vector3.zero, mesh.bounds.size);
     }
 
-    /// <summary>A line is a strip as wide as asked, from start to end</summary>
-    [Test]
-    public void Line_HasWidthAndLength()
-    {
-        Mesh mesh = MeshGenerator.Line(new float2(0, 0), new float2(10, 0), 2);
-        Assert.AreEqual(4, mesh.vertexCount);
-        Assert.AreEqual(10, mesh.bounds.size.x, 1e-5f);
-        Assert.AreEqual(2, mesh.bounds.size.y, 1e-5f);
-    }
-
-    /// <summary>A line with no length can't have a direction, so there's no mesh</summary>
-    [Test]
-    public void Line_SamePoint_ReturnsNull()
-    {
-        Assert.IsNull(MeshGenerator.Line(new float2(3, 3), new float2(3, 3), 1));
-    }
-
     /// <summary>A wire box has 8 corners joined by 12 lines</summary>
     [Test]
     public void WireBox_HasTwelveEdges()
@@ -76,15 +59,5 @@ public class MeshGeneratorTests
     {
         LogAssert.Expect(LogType.Error, new Regex("Mesh generator"));
         Assert.IsNull(MeshGenerator.Circle(radius, resolution));
-    }
-
-    /// <summary>There's a mesh for each of the 16 marching squares cases: none filled has no triangles</summary>
-    [Test]
-    public void MarchingSquareVariations_SixteenCases()
-    {
-        Mesh[] meshes = MeshGenerator.MarchingSquareVariations();
-        Assert.AreEqual(16, meshes.Length);
-        Assert.AreEqual(0, meshes[0].triangles.Length);
-        Assert.Greater(meshes[15].triangles.Length, 0);
     }
 }

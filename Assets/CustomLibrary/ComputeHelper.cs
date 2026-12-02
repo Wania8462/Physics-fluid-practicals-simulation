@@ -116,9 +116,6 @@ public static class ComputeHelper
     public static void Dispatch(this ComputeShader compute, int kernelIndex, int3 threadGroups)
         => compute.Dispatch(kernelIndex, threadGroups.x, threadGroups.y, threadGroups.z);
 
-    public static void Dispatch(this ComputeShader compute, int kernelIndex, int2 threadGroups)
-        => compute.Dispatch(kernelIndex, threadGroups.x, threadGroups.y, 1);
-
     /// <summary>Runs a kernel on at least this many threads</summary>
     public static void DispatchThreads(this ComputeShader compute, int kernelIndex, int threadsX, int threadsY = 1, int threadsZ = 1)
         => compute.Dispatch(kernelIndex, compute.GetThreadGroups(kernelIndex, threadsX, threadsY, threadsZ));

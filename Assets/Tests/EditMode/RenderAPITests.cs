@@ -22,26 +22,6 @@ public class RenderAPITests
     [TearDown]
     public void DestroyApi() => Object.DestroyImmediate(host);
 
-    /// <summary>A positive arrow scale is passed on and read back</summary>
-    [TestCase(0.002f)]
-    [TestCase(float.Epsilon)]
-    [TestCase(1000)]
-    public void SetArrowScale_Positive_Stored(float scale)
-    {
-        api.SetArrowScale(scale);
-        Assert.AreEqual(scale, api.GetArrowScale());
-    }
-
-    /// <summary>An arrow scale of 0 or less is rejected and the old one kept</summary>
-    [TestCase(0)]
-    [TestCase(-1)]
-    public void SetArrowScale_NotPositive_Throws(float scale)
-    {
-        float before = api.GetArrowScale();
-        Assert.Throws<ArgumentOutOfRangeException>(() => api.SetArrowScale(scale));
-        Assert.AreEqual(before, api.GetArrowScale());
-    }
-
     /// <summary>A newton scale of 0 or less is rejected, a positive one is passed on</summary>
     [Test]
     public void SetNewtonScale_Validates()
@@ -54,9 +34,8 @@ public class RenderAPITests
 
     /// <summary>Not a number isn't a scale</summary>
     [Test, Category("KnownBug")]
-    public void SetScales_NotANumber_Throws()
+    public void SetNewtonScale_NotANumber_Throws()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => api.SetArrowScale(float.NaN), "A NaN arrow scale was accepted");
         Assert.Throws<ArgumentOutOfRangeException>(() => api.SetNewtonScale(float.NaN), "A NaN newton scale was accepted");
     }
 

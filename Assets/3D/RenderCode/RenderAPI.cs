@@ -64,21 +64,6 @@ public class RenderAPI : MonoBehaviour
         visualiser.shown[(int)force] = draw;
     }
 
-    /// <summary>Arrow length per unit of sim force</summary>
-    public float GetArrowScale()
-    {
-        return visualiser.arrowScale;
-    }
-
-    /// <summary>Sets the arrow length per unit of sim force</summary>
-    public void SetArrowScale(float scale)
-    {
-        if (scale <= 0)
-            throw new ArgumentOutOfRangeException(nameof(scale), scale, "The arrow scale has to be above 0.");
-
-        visualiser.arrowScale = scale;
-    }
-
     /// <summary>Whether the force values are written next to the arrows</summary>
     public bool AreForceValuesDrawn()
     {

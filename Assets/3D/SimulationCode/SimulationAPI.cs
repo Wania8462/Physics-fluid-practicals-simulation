@@ -106,10 +106,7 @@ public class SimulationAPI : MonoBehaviour
     public int AddBody(BodyShape3D shape, float volume, float mass)
     {
         float radius = ToSimRadius(shape, volume);
-
-        if (mass <= 0)
-            throw new ArgumentOutOfRangeException(nameof(mass), mass, "The mass has to be above 0.");
-
+        RequireAboveZero(mass, nameof(mass));
         CheckFitsTank(radius, volume);
 
         Tank tank = manager.Tank;
@@ -130,8 +127,7 @@ public class SimulationAPI : MonoBehaviour
     /// <param name="mass">In kg</param>
     public void SetBodyMass(int id, float mass)
     {
-        if (mass <= 0)
-            throw new ArgumentOutOfRangeException(nameof(mass), mass, "The mass has to be above 0.");
+        RequireAboveZero(mass, nameof(mass));
 
         manager.SetBodyMass(id, mass * MassScale);
     }
@@ -336,9 +332,7 @@ public class SimulationAPI : MonoBehaviour
     /// <summary>Turns a volume in m³ into a sim body radius</summary>
     internal float ToSimRadius(BodyShape3D shape, float volume)
     {
-        if (volume <= 0)
-            throw new ArgumentOutOfRangeException(nameof(volume), volume, "The volume has to be above 0.");
-
+        RequireAboveZero(volume, nameof(volume));
         return RigidBodies3D.RadiusFromVolume(shape, volume * math.pow(lengthScale, 3));
     }
 

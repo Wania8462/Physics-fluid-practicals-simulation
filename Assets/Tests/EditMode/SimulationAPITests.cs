@@ -281,7 +281,7 @@ public class SimulationAPITests
     }
 
     /// <summary>Not a number isn't a mass or a volume</summary>
-    [Test, Category("KnownBug")]
+    [Test]
     public void AddBody_NotANumber_Throws()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => AddCube(float.NaN), "A NaN mass was accepted");
@@ -311,7 +311,7 @@ public class SimulationAPITests
     }
 
     /// <summary>SetBodyMass rejects not a number</summary>
-    [Test, Category("KnownBug")]
+    [Test]
     public void SetBodyMass_NotANumber_Throws()
     {
         int id = AddCube();

@@ -109,8 +109,6 @@ public class SimulationManager : MonoBehaviour
     private readonly int[] scaleSlots = Enumerable.Repeat(-1, RigidBodies3D.MaxScales).ToArray();
     private Vector4[] scaleForces;
     private bool scaleReadingWanted;
-    private Vector4[] smoothedForces;
-    private bool buoyancyWanted;
 
     /// <summary>The body being dragged, -1 if there's none</summary>
     private int heldBody = -1;
@@ -159,12 +157,12 @@ public class SimulationManager : MonoBehaviour
             paused = !paused;
 
         if (!paused || hotkeys && Input.GetKeyDown(KeyCode.RightArrow))
-            ExecuteStep();
+            SimulationStep();
 
         else if (hotkeys && Input.GetKeyDown(KeyCode.PageDown))
         {
             for (int i = 0; i < 10; i++)
-                ExecuteStep();
+                SimulationStep();
         }
 
         UpdateComputeSettings();
@@ -172,10 +170,6 @@ public class SimulationManager : MonoBehaviour
         if (scaleReadingWanted)
             Buffers["BodyScaleForces"].ReadAsync<Vector4>(data => scaleForces = data.ToArray());
         scaleReadingWanted = false;
-
-        if (buoyancyWanted)
-            Buffers["SmoothedBodyForces"].ReadAsync<Vector4>(data => smoothedForces = data.ToArray());
-        buoyancyWanted = false;
 
         MeasureSubmergedBodies();
 
@@ -201,9 +195,13 @@ public class SimulationManager : MonoBehaviour
         Buffers["BoundaryWet"].ReadAsync<uint>(data => boundaryWet = data.ToArray());
     }
 
-    private void ExecuteStep()
+    /// <summary>Sums the fluid in each depth meter's column into the DepthColumnSums buffer</summary>
+    /// <param name="centres">Each column's centre on the floor, as (x, z)</param>
+    public void MeasureDepthColumns(Vector4[] centres, float halfWidth)
     {
-        Watcher.ExecuteWithTimer("1. Time step", SimulationStep);
+        compute.SetVectorArray("depthColumns", centres);
+        compute.SetFloat("depthColumnHalfWidth", halfWidth);
+        Dispatch("MeasureDepthColumns", new int3(1, 1, 1));
     }
 
     /// <summary>One step: gravity, the PBF solver with the bodies, body contacts, then viscosity and cohesion</summary>
@@ -594,20 +592,6 @@ public class SimulationManager : MonoBehaviour
         return RigidBodies3D.SubmergedFraction(bodies, body, ((float4)submergedUps[body]).xyz, boundaryWet);
     }
 
-    /// <summary>The fluid's push on a body, smoothed like its arrow, in sim force units. Lags a frame or two behind</summary>
-    internal Vector3 BodyBuoyancy(int id)
-    {
-        CheckBodyId(id);
-        buoyancyWanted = true;
-
-        // Bodies may have been added or removed since this was read back
-        int index = bodies.inspectorIndices.IndexOf(id) * RigidBodies3D.ForceCount + RigidBodies3D.ForceBuoyancy;
-        if (smoothedForces == null || index >= smoothedForces.Length)
-            return Vector3.zero;
-
-        return smoothedForces[index];
-    }
-
     /// <summary>The body slot of a scale. Throws if the scale isn't placed</summary>
     internal int ScaleSlot(int scale)
     {
@@ -762,6 +746,8 @@ public class SimulationManager : MonoBehaviour
         Buffers["SortedPositions"] = ComputeHelper.CreateBuffer<float4>(numParticles);
         Buffers["SortedPrevPositions"] = ComputeHelper.CreateBuffer<float4>(numParticles);
         Buffers["SortedVelocities"] = ComputeHelper.CreateBuffer<float4>(numParticles);
+
+        Buffers["DepthColumnSums"] = ComputeHelper.CreateBuffer<float>(DepthMeters.MaxMeters);
 
         RigidBodies3D.CreateBuffers(Buffers, bodies, SP.NumCells);
     }

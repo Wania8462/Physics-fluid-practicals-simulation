@@ -24,8 +24,6 @@ public class Palette
     public Color onAccent = Rgb(0x191610);
     public Color textPrimary = Rgb(0xE6E9EF);
     public Color textSecondary = Rgb(0x8B93A5);
-    public Color textDisabled = Rgb(0x4B5263);
-    public Color warning = Rgb(0xFFCC00);
     public Color error = Rgb(0xEF4444);
 
     /// <summary>The light theme's colours</summary>
@@ -39,7 +37,6 @@ public class Palette
             border = Rgb(0xD9DCE3),
             textPrimary = Rgb(0x191610),
             textSecondary = Rgb(0x5B6373),
-            textDisabled = Rgb(0xB4BAC6),
         };
     }
 
@@ -78,8 +75,6 @@ public class UITheme : MonoBehaviour
     public float controlRadius = 6;
     /// <summary>Space around and between the rows of a window</summary>
     public float spacing = 8;
-    /// <summary>How far a window's shadow spreads</summary>
-    public float shadow = 4;
     /// <summary>How many times bigger everything is on the menus, the settings screen and the settings card</summary>
     public float pageScale = 2.5f;
 

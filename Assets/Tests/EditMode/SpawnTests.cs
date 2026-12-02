@@ -58,7 +58,6 @@ public class SpawnTests
         float4[] positions = spawn.InitializePositions();
         Tank tank = spawn.GetTank(0.5f);
 
-        Assert.AreEqual(8000, spawn.GetNumberOfParticles());
         Assert.AreEqual(8000, positions.Length);
         Assert.IsTrue(positions.All(p => math.all(math.abs(p.xyz) <= tank.innerHalfSize)));
         Assert.AreEqual(20, spawn.SurfaceHeight, 1e-4f);

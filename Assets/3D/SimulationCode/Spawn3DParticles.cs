@@ -50,8 +50,6 @@ public class Spawn3DParticles : MonoBehaviour
 
     private int3 ParticlesPerAxis => math.max(1, (int3)math.floor(particleBoxSize / spacing));
 
-    public int GetNumberOfParticles() => ParticlesPerAxis.x * ParticlesPerAxis.y * ParticlesPerAxis.z;
-
     /// <summary>Spawns exactly count particles, in the smallest cube that holds them. The tank grows with it</summary>
     public void SetParticleCount(int count)
     {

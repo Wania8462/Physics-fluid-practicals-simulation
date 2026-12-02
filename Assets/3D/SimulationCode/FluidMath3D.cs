@@ -7,7 +7,7 @@ public static class FluidMath3D
     /// <summary>Scales Poly6 in FluidMath3D.hlsl so it integrates to 1 over its radius</summary>
     public static float Poly6Factor(float radius) => 315 / (64 * math.PI * math.pow(radius, 9));
 
-    /// <summary>Scales SpikyGradient in FluidMath3D.hlsl</summary>
+    /// <summary>Scales the spiky kernel's gradient in the compute shader</summary>
     public static float SpikyGradientFactor(float radius) => 45 / (math.PI * math.pow(radius, 6));
 
     /// <summary>Scales CohesionKernel in FluidMath3D.hlsl (Akinci et al. 2013)</summary>
@@ -17,25 +17,9 @@ public static class FluidMath3D
     #region Particles
     /// <summary>Fluid one particle stands for: a cube of the spawn spacing</summary>
     public static float ParticleVolume(float spacing) => spacing * spacing * spacing;
-
-    /// <summary>How far a particle is squashed past rest density, 0 when it's below</summary>
-    /// <param name="relativeDensity">Density over rest density</param>
-    public static float Compression(float relativeDensity) => math.max(relativeDensity - 1, 0);
     #endregion
 
     #region Fluid columns
-    /// <summary>
-    /// How much of a particle counts towards a square column: 1 at its centre, falling linearly to 0 at its edge
-    /// on each axis, so the total changes smoothly as particles cross it. The weights of one particle
-    /// integrate to halfWidth², the column's effective area
-    /// </summary>
-    /// <param name="offset">From the column's centre to the particle, across the floor</param>
-    public static float ColumnWeight(float2 offset, float halfWidth)
-    {
-        float2 weight = math.saturate(1 - math.abs(offset) / halfWidth);
-        return weight.x * weight.y;
-    }
-
     /// <summary>Height of fluid that a weight of one particle adds to a column</summary>
     /// <param name="columnArea">Floor area the particle's weight is spread over</param>
     public static float HeightPerParticle(float spacing, float columnArea) => ParticleVolume(spacing) / columnArea;
@@ -56,7 +40,7 @@ public static class FluidMath3D
         return maxAcceleration / (omega * omega);
     }
 
-    /// <summary>The phase after deltaTime at this frequency, wrapped to 0 to 2π</summary>
+    /// <summary>The phase after deltaTime at this frequency, wrapped to within ±2π</summary>
     public static float AdvancePhase(float phase, float frequency, float deltaTime)
         => (phase + 2 * math.PI * frequency * deltaTime) % (2 * math.PI);
     #endregion

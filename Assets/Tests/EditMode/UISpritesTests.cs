@@ -43,13 +43,4 @@ public class UISpritesTests
             Assert.AreEqual(size, sprite.texture.height);
         }
     }
-
-    /// <summary>A shadow's border covers its corner and its blur</summary>
-    [Test]
-    public void Shadow_BorderCoversBlur()
-    {
-        Sprite sprite = UISprites.Shadow(6, 10);
-        Assert.AreEqual(2 * 16 + 2, sprite.texture.width);
-        Assert.AreEqual(16, sprite.border.x);
-    }
 }
