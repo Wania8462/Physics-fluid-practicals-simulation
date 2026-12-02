@@ -168,7 +168,8 @@ public class WindowManager : MonoBehaviour
     private void Update()
     {
         UpdateSpawnButtons();
-        if (frameRate.Tick(Time.unscaledDeltaTime))
+        // Still ticked at the lowest level so the monitor stays current, but there's nothing lower to suggest
+        if (frameRate.Tick(Time.unscaledDeltaTime) && AppSettings.performace != Performace.Low)
             CreateWarningWindow(LowFrameRateMessage);
 
         UpdateScales();
