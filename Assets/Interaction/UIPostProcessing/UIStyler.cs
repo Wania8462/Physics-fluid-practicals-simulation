@@ -13,8 +13,9 @@ public static class UIStyler
     /// <summary>A radius big enough to make the short sides of any image fully round</summary>
     private const float Pill = float.PositiveInfinity;
     /// <summary>How far a control's colour moves towards the text colour under the mouse and when pressed</summary>
-    private const float HoverBlend = 0.1f, PressBlend = 0.2f;
-    private const float TintFade = 0.1f, DisabledAlpha = 0.4f, SelectionAlpha = 0.35f;
+    internal const float HoverBlend = 0.1f, PressBlend = 0.2f;
+    internal const float DisabledAlpha = 0.4f;
+    private const float TintFade = 0.1f, SelectionAlpha = 0.35f;
     /// <summary>A loose text this much smaller than the usual size on its page is a caption</summary>
     private const float CaptionBelow = 0.7f;
     /// <summary>A gap this many times the usual one in a column of buttons separates two groups</summary>

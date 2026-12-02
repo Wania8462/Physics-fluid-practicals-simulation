@@ -168,16 +168,21 @@ public class WindowManager : MonoBehaviour
     private void Update()
     {
         UpdateSpawnButtons();
-        // Still ticked at the lowest level so the monitor stays current, but there's nothing lower to suggest
-        if (frameRate.Tick(Time.unscaledDeltaTime) && AppSettings.performace != Performace.Low)
-            CreateWarningWindow(LowFrameRateMessage);
-
+        CheckFrameRate(Time.unscaledDeltaTime);
         UpdateScales();
         UpdateSubmerged();
         UpdateDepthMeters();
         UpdateStopwatches();
         DragBody();
         BringClickedWindowToFront();
+    }
+
+    /// <summary>Warns once if the frame rate stays low. Internal so tests can feed it frame times</summary>
+    internal void CheckFrameRate(float frameSeconds)
+    {
+        // Still ticked at the lowest level so the monitor stays current, but there's nothing lower to suggest
+        if (frameRate.Tick(frameSeconds) && AppSettings.performace != Performace.Low)
+            CreateWarningWindow(LowFrameRateMessage);
     }
 
     /// <summary>Greys out the spawn buttons while there's no room for another object or scale. Clicking one still opens a warning saying why</summary>
