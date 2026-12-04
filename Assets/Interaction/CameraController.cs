@@ -5,6 +5,9 @@ using UnityEngine.EventSystems;
 [RequireComponent(typeof(Camera))]
 public class CameraController : MonoBehaviour
 {
+    /// <summary>Furthest the camera tilts up or down, in degrees</summary>
+    internal const float MaxPitch = 89;
+
     [SerializeField] private float moveSpeed = 5f;
     [SerializeField] private float mouseSensitivity = 2f;
 
@@ -39,15 +42,26 @@ public class CameraController : MonoBehaviour
         if (!cameraMode)
             return;
 
-        yaw += Input.GetAxis("Mouse X") * mouseSensitivity;
-        pitch -= Input.GetAxis("Mouse Y") * mouseSensitivity;
-        pitch = Mathf.Clamp(pitch, -89f, 89f);
+        (yaw, pitch) = Look(yaw, pitch, Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y"), mouseSensitivity);
         transform.eulerAngles = new Vector3(pitch, yaw, 0f);
 
         float up = (Input.GetKey(KeyCode.E) ? 1f : 0f) - (Input.GetKey(KeyCode.Q) ? 1f : 0f);
-        Vector3 move = transform.forward * Input.GetAxisRaw("Vertical") + transform.right * Input.GetAxisRaw("Horizontal") + transform.up * up;
+        transform.position += Velocity(transform, Input.GetAxisRaw("Vertical"), Input.GetAxisRaw("Horizontal"), up, moveSpeed, Input.GetKey(KeyCode.LeftShift)) * Time.deltaTime;
+    }
 
-        float speed = Input.GetKey(KeyCode.LeftShift) ? moveSpeed * 2f : moveSpeed;
-        transform.position += move.normalized * speed * Time.deltaTime;
+    /// <summary>Turns the view by a mouse movement. The pitch stops short of straight up and down, where the view would flip</summary>
+    internal static (float yaw, float pitch) Look(float yaw, float pitch, float mouseX, float mouseY, float sensitivity)
+    {
+        return (yaw + mouseX * sensitivity, Mathf.Clamp(pitch - mouseY * sensitivity, -MaxPitch, MaxPitch));
+    }
+
+    /// <summary>Velocity from the movement keys, along the camera's axes. Moving diagonally is no faster, holding Shift doubles it</summary>
+    /// <param name="forward">-1 to 1, backwards to forwards</param>
+    /// <param name="sideways">-1 to 1, left to right</param>
+    /// <param name="up">-1 to 1, down to up</param>
+    internal static Vector3 Velocity(Transform camera, float forward, float sideways, float up, float speed, bool fast)
+    {
+        Vector3 direction = camera.forward * forward + camera.right * sideways + camera.up * up;
+        return direction.normalized * (fast ? 2 * speed : speed);
     }
 }

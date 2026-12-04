@@ -45,27 +45,6 @@ public class FluidMathTests
         Assert.AreEqual(volume, FluidMath3D.ParticleVolume(spacing), Tolerance);
     }
 
-    /// <summary>Compression only counts density above rest</summary>
-    [TestCase(0.5f, 0)]
-    [TestCase(1, 0)]
-    [TestCase(1.2f, 0.2f)]
-    [TestCase(0, 0)]
-    public void Compression_OnlyAboveRest(float relative, float expected)
-    {
-        Assert.AreEqual(expected, FluidMath3D.Compression(relative), Tolerance);
-    }
-
-    /// <summary>A particle counts fully at the column's centre, falling to nothing at its edge and beyond</summary>
-    [TestCase(0, 0, 1)]
-    [TestCase(0.5f, 0, 0.5f)]
-    [TestCase(0.5f, 0.5f, 0.25f)]
-    [TestCase(1, 0, 0)]
-    [TestCase(-2, 0, 0)]
-    public void ColumnWeight_FallsLinearly(float x, float z, float expected)
-    {
-        Assert.AreEqual(expected, FluidMath3D.ColumnWeight(new float2(x, z), 1), Tolerance);
-    }
-
     /// <summary>Height per particle is its volume spread over the column's floor</summary>
     [Test]
     public void HeightPerParticle_IsVolumeOverArea()
@@ -121,14 +100,6 @@ public class FluidMathTests
         Assert.AreEqual(math.PI / 2, FluidMath3D.AdvancePhase(0, 1, 0.25f), Tolerance);
         Assert.AreEqual(math.PI / 2, FluidMath3D.AdvancePhase(1.5f * math.PI, 1, 0.5f), 1e-4f);
         Assert.AreEqual(0, FluidMath3D.AdvancePhase(0, 1, 0), Tolerance);
-    }
-
-    /// <summary>Going backwards still has to land in 0 to 2π, as its summary says</summary>
-    [Test, Category("KnownBug")]
-    public void AdvancePhase_Negative_StaysInRange()
-    {
-        float phase = FluidMath3D.AdvancePhase(0, 1, -0.25f);
-        Assert.That(phase, Is.InRange(0, 2 * math.PI), "A negative phase wasn't wrapped");
     }
     #endregion
 

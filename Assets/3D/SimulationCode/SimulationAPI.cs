@@ -11,7 +11,7 @@ public class SimulationAPI : MonoBehaviour
     [SerializeField] private SimulationManager manager;
 
     /// <summary>Only scenes with waves have one, on the same object as the manager</summary>
-    private WaveDipper Dipper => manager.GetComponent<WaveDipper>();
+    private WaveDipper Dipper => manager.TryGetComponent(out WaveDipper dipper) ? dipper : throw new InvalidOperationException("This scene has no wave dipper.");
 
     // ponytail: hand-picked to look like water on Earth, not measured
     [Header("Unit scales")]
@@ -66,6 +66,7 @@ public class SimulationAPI : MonoBehaviour
     /// <summary>Sets gravity in m/s², positive downwards</summary>
     public void SetGravity(float gravity)
     {
+        RequireAtLeastZero(gravity, nameof(gravity));
         manager.settings.gravity = -gravity * gravityScale;
     }
 
@@ -78,6 +79,7 @@ public class SimulationAPI : MonoBehaviour
     /// <summary>Sets the fluid density in kg/m³</summary>
     public void SetDensity(float density)
     {
+        RequireAboveZero(density, nameof(density));
         manager.settings.restDensity = density * densityScale;
     }
 
@@ -90,6 +92,7 @@ public class SimulationAPI : MonoBehaviour
     /// <summary>Sets the fluid viscosity in mPa·s</summary>
     public void SetViscosity(float viscosity)
     {
+        RequireAtLeastZero(viscosity, nameof(viscosity));
         manager.settings.viscosity = viscosity * viscosityScale;
     }
 
@@ -103,14 +106,10 @@ public class SimulationAPI : MonoBehaviour
     public int AddBody(BodyShape3D shape, float volume, float mass)
     {
         float radius = ToSimRadius(shape, volume);
-
-        if (mass <= 0)
-            throw new ArgumentOutOfRangeException(nameof(mass), mass, "The mass has to be above 0.");
+        RequireAboveZero(mass, nameof(mass));
+        CheckFitsTank(radius, volume);
 
         Tank tank = manager.Tank;
-        if (math.any(radius > tank.innerHalfSize))
-            throw new ArgumentOutOfRangeException(nameof(volume), volume, "The body has to fit inside the tank.");
-
         float3 position = GetSpawnPosition();
         float3 limit = tank.innerHalfSize - radius;
 
@@ -128,8 +127,7 @@ public class SimulationAPI : MonoBehaviour
     /// <param name="mass">In kg</param>
     public void SetBodyMass(int id, float mass)
     {
-        if (mass <= 0)
-            throw new ArgumentOutOfRangeException(nameof(mass), mass, "The mass has to be above 0.");
+        RequireAboveZero(mass, nameof(mass));
 
         manager.SetBodyMass(id, mass * MassScale);
     }
@@ -138,7 +136,9 @@ public class SimulationAPI : MonoBehaviour
     /// <param name="volume">In m³</param>
     public void SetBodyShape(int id, BodyShape3D shape, float volume)
     {
-        manager.ReshapeBody(id, shape, ToSimRadius(shape, volume));
+        float radius = ToSimRadius(shape, volume);
+        CheckFitsTank(radius, volume);
+        manager.ReshapeBody(id, shape, radius);
     }
 
     /// <summary>Removes a body</summary>
@@ -169,7 +169,7 @@ public class SimulationAPI : MonoBehaviour
     /// <summary>Removes a scale</summary>
     public void RemoveScale(int scale)
     {
-        manager.RemoveScale(scale);
+        manager.RemoveBody(manager.ScaleSlot(scale));
     }
 
     /// <summary>Lowers the wave dipper into the end of the tank, switched off</summary>
@@ -189,6 +189,8 @@ public class SimulationAPI : MonoBehaviour
     /// <param name="amplitude">In m</param>
     public void SetDipper(bool on, float frequency, float amplitude)
     {
+        RequireAtLeastZero(frequency, nameof(frequency));
+        RequireAtLeastZero(amplitude, nameof(amplitude));
         Dipper.Set(on, frequency, amplitude * lengthScale);
     }
 
@@ -280,6 +282,7 @@ public class SimulationAPI : MonoBehaviour
     /// <summary>Moves a body, clamped inside the tank, and holds it there. A scale's position is its base's centre</summary>
     public void MoveBody(int id, Vector3 position)
     {
+        manager.CheckBodyId(id);
         bool isScale = manager.settings.bodies[id].shape == BodyShape3D.Scale;
         manager.MoveBody(id, isScale ? ClampScale(position) : manager.PressAgainstWalls(id, position));
     }
@@ -293,6 +296,7 @@ public class SimulationAPI : MonoBehaviour
     /// <summary>Box around a body, ignoring its rotation. Stalls for a GPU readback</summary>
     public Bounds GetBodyBounds(int id)
     {
+        manager.CheckBodyId(id);
         RigidBodySettings3D body = manager.settings.bodies[id];
         Vector3 position = GetBodyPosition(id);
         if (body.shape != BodyShape3D.Scale)
@@ -330,9 +334,28 @@ public class SimulationAPI : MonoBehaviour
     /// <summary>Turns a volume in m³ into a sim body radius</summary>
     internal float ToSimRadius(BodyShape3D shape, float volume)
     {
-        if (volume <= 0)
-            throw new ArgumentOutOfRangeException(nameof(volume), volume, "The volume has to be above 0.");
-
+        RequireAboveZero(volume, nameof(volume));
         return RigidBodies3D.RadiusFromVolume(shape, volume * math.pow(lengthScale, 3));
+    }
+
+    /// <summary>Throws if a body of this sim radius would stick out of the tank</summary>
+    private void CheckFitsTank(float radius, float volume)
+    {
+        if (math.any(radius > manager.Tank.innerHalfSize))
+            throw new ArgumentOutOfRangeException(nameof(volume), volume, "The body has to fit inside the tank.");
+    }
+
+    /// <summary>Throws unless the value is a real, finite number of 0 or more</summary>
+    private static void RequireAtLeastZero(float value, string name)
+    {
+        if (!(value >= 0) || float.IsInfinity(value))
+            throw new ArgumentOutOfRangeException(name, value, $"The {name} has to be a number of 0 or more.");
+    }
+
+    /// <summary>Throws unless the value is a real, finite number above 0</summary>
+    private static void RequireAboveZero(float value, string name)
+    {
+        if (!(value > 0) || float.IsInfinity(value))
+            throw new ArgumentOutOfRangeException(name, value, $"The {name} has to be a number above 0.");
     }
 }

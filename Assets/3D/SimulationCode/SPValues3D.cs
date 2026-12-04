@@ -1,5 +1,5 @@
+using System;
 using Unity.Mathematics;
-using UnityEngine;
 
 /// <summary>Grid of cubic cells over the tank, for neighbour search</summary>
 public class SPValues3D
@@ -34,8 +34,8 @@ public class SPValues3D
 
     public SPValues3D(float3 bottomLeft, float3 topRight, float length)
     {
-        if (length <= 0)
-            Debug.LogError($"SPValues3D: length must be > 0, got {length}");
+        if (!(length > 0))
+            throw new ArgumentOutOfRangeException(nameof(length), length, "The cell length has to be a number above 0.");
 
         this.length = length;
         offset = bottomLeft;
@@ -43,8 +43,12 @@ public class SPValues3D
         var height = topRight.y - bottomLeft.y;
         var depth = topRight.z - bottomLeft.z;
 
-        if (width <= 0 || height <= 0 || depth <= 0)
-            Debug.LogWarning($"SPValues3D: grid dimensions are non-positive (width={width}, height={height}, depth={depth}), likely caused by a degenerate bounding box");
+        if (!(width > 0 && height > 0 && depth > 0))
+            throw new ArgumentOutOfRangeException(nameof(topRight), topRight, $"The grid needs a size above 0 on every axis, got {width}x{height}x{depth}.");
+
+        // Checked before the casts below, which a tiny length would overflow
+        if (math.max(width, math.max(height, depth)) / length > MaxCellsPerAxis)
+            throw new ArgumentOutOfRangeException(nameof(length), length, $"A {width}x{height}x{depth} grid needs more than {MaxCellsPerAxis} cells along an axis, so cell keys would overlap. Raise interactionRadius or shrink the tank.");
 
         columns = (int)(width / length);
         rows = (int)(height / length);
@@ -53,11 +57,5 @@ public class SPValues3D
         if (width % length != 0) columns++;
         if (height % length != 0) rows++;
         if (depth % length != 0) layers++;
-
-        if (columns == 0 || rows == 0 || layers == 0)
-            Debug.LogWarning($"SPValues3D: grid has zero cells (columns={columns}, rows={rows}, layers={layers}), neighbour queries will return nothing");
-
-        if (columns > MaxCellsPerAxis || rows > MaxCellsPerAxis || layers > MaxCellsPerAxis)
-            Debug.LogError($"SPValues3D: grid is {columns}x{rows}x{layers} cells, more than {MaxCellsPerAxis} along an axis, so cell keys overlap. Raise interactionRadius or shrink the tank");
     }
 }

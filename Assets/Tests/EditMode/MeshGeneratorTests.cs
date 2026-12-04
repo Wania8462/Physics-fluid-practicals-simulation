@@ -1,9 +1,7 @@
 using System.Linq;
-using System.Text.RegularExpressions;
 using NUnit.Framework;
 using Unity.Mathematics;
 using UnityEngine;
-using UnityEngine.TestTools;
 
 /// <summary>MeshGenerator: simple meshes built in code</summary>
 public class MeshGeneratorTests
@@ -25,23 +23,6 @@ public class MeshGeneratorTests
     {
         Mesh mesh = MeshGenerator.Rectangle(0, 0);
         Assert.AreEqual(Vector3.zero, mesh.bounds.size);
-    }
-
-    /// <summary>A line is a strip as wide as asked, from start to end</summary>
-    [Test]
-    public void Line_HasWidthAndLength()
-    {
-        Mesh mesh = MeshGenerator.Line(new float2(0, 0), new float2(10, 0), 2);
-        Assert.AreEqual(4, mesh.vertexCount);
-        Assert.AreEqual(10, mesh.bounds.size.x, 1e-5f);
-        Assert.AreEqual(2, mesh.bounds.size.y, 1e-5f);
-    }
-
-    /// <summary>A line with no length can't have a direction, so there's no mesh</summary>
-    [Test]
-    public void Line_SamePoint_ReturnsNull()
-    {
-        Assert.IsNull(MeshGenerator.Line(new float2(3, 3), new float2(3, 3), 1));
     }
 
     /// <summary>A wire box has 8 corners joined by 12 lines</summary>
@@ -67,24 +48,14 @@ public class MeshGeneratorTests
         Assert.IsTrue(mesh.triangles.All(i => i >= 0 && i < mesh.vertexCount));
     }
 
-    /// <summary>A radius or resolution of 0 or less logs an error and gives no mesh</summary>
+    /// <summary>A radius or resolution of 0 or less, or a NaN radius, throws</summary>
     [TestCase(0, 8)]
     [TestCase(-1, 8)]
+    [TestCase(float.NaN, 8)]
     [TestCase(5, 0)]
     [TestCase(5, -2)]
-    public void Circle_BadInput_LogsErrorAndReturnsNull(float radius, int resolution)
+    public void Circle_BadInput_Throws(float radius, int resolution)
     {
-        LogAssert.Expect(LogType.Error, new Regex("Mesh generator"));
-        Assert.IsNull(MeshGenerator.Circle(radius, resolution));
-    }
-
-    /// <summary>There's a mesh for each of the 16 marching squares cases: none filled has no triangles</summary>
-    [Test]
-    public void MarchingSquareVariations_SixteenCases()
-    {
-        Mesh[] meshes = MeshGenerator.MarchingSquareVariations();
-        Assert.AreEqual(16, meshes.Length);
-        Assert.AreEqual(0, meshes[0].triangles.Length);
-        Assert.Greater(meshes[15].triangles.Length, 0);
+        Assert.Throws<System.ArgumentOutOfRangeException>(() => MeshGenerator.Circle(radius, resolution));
     }
 }

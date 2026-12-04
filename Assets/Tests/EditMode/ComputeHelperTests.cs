@@ -8,10 +8,12 @@ public class ComputeHelperTests
 {
     private readonly List<ComputeBuffer> buffers = new();
 
+    /// <summary>Frees the buffers with Unity's own Release, not ComputeHelper's, so a bug in the helper can't leak them. Releasing twice is safe</summary>
     [TearDown]
     public void ReleaseBuffers()
     {
-        ComputeHelper.Release(buffers);
+        foreach (ComputeBuffer buffer in buffers)
+            buffer.Release();
         buffers.Clear();
     }
 
@@ -83,6 +85,7 @@ public class ComputeHelperTests
     {
         NeedCompute();
         ComputeBuffer buffer = ComputeHelper.CreateBuffer<float>(1);
+        buffers.Add(buffer);
         Assert.DoesNotThrow(() => ComputeHelper.Release(new[] { buffer, buffer }));
         Assert.IsFalse(buffer.IsValid());
     }

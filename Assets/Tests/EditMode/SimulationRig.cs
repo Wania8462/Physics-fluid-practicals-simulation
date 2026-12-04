@@ -11,9 +11,15 @@ internal sealed class SimulationRig : IDisposable
     public readonly Spawn3DParticles spawn;
     private readonly GameObject root;
     private readonly GameObject cameraObject;
+    /// <summary>Cameras already in the open scene, off while the rig exists so Camera.main is the rig's</summary>
+    private readonly Camera[] sceneCameras;
 
     public SimulationRig()
     {
+        sceneCameras = Camera.allCameras;
+        foreach (Camera camera in sceneCameras)
+            camera.enabled = false;
+
         // Behind the tank looking in, so new bodies spawn near its back wall
         cameraObject = new GameObject("Test camera") { tag = "MainCamera" };
         cameraObject.AddComponent<Camera>();
@@ -41,5 +47,8 @@ internal sealed class SimulationRig : IDisposable
     {
         Object.DestroyImmediate(root);
         Object.DestroyImmediate(cameraObject);
+
+        foreach (Camera camera in sceneCameras)
+            camera.enabled = true;
     }
 }

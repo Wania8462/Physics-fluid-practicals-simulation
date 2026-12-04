@@ -50,8 +50,6 @@ public class Spawn3DParticles : MonoBehaviour
 
     private int3 ParticlesPerAxis => math.max(1, (int3)math.floor(particleBoxSize / spacing));
 
-    public int GetNumberOfParticles() => ParticlesPerAxis.x * ParticlesPerAxis.y * ParticlesPerAxis.z;
-
     /// <summary>Spawns exactly count particles, in the smallest cube that holds them. The tank grows with it</summary>
     public void SetParticleCount(int count)
     {
@@ -211,7 +209,7 @@ public class Spawn3DParticles : MonoBehaviour
         float3 size = TankSize;
 
         if (math.any(size <= 0))
-            Debug.LogWarning($"Spawn particles: tank size is {size}");
+            throw new System.InvalidOperationException($"The tank size has to be above 0 on every axis, got {size}. Check the particle box size and tank padding.");
 
         return new Tank(size, particleRadius);
     }

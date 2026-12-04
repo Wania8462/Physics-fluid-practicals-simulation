@@ -1,8 +1,5 @@
-using System.Text.RegularExpressions;
 using NUnit.Framework;
 using Unity.Mathematics;
-using UnityEngine;
-using UnityEngine.TestTools;
 
 /// <summary>SPValues3D: the neighbour search grid and its Z-order cell keys</summary>
 public class SPValuesTests
@@ -66,39 +63,36 @@ public class SPValuesTests
         Assert.AreEqual(1, grid.layers);
     }
 
-    /// <summary>A cell length of 0 or less logs an error</summary>
-    [Test]
-    public void Constructor_NegativeLength_LogsError()
+    /// <summary>A cell length of 0 or less, or NaN, throws</summary>
+    [TestCase(0)]
+    [TestCase(-6)]
+    [TestCase(float.NaN)]
+    public void Constructor_BadLength_Throws(float length)
     {
-        LogAssert.Expect(LogType.Error, new Regex("length must be > 0"));
-        new SPValues3D(new float3(-60), new float3(60), -6);
+        Assert.Throws<System.ArgumentOutOfRangeException>(() => new SPValues3D(new float3(-60), new float3(60), length));
     }
 
-    /// <summary>A flat box has no cells along its flat axis, which is warned about</summary>
-    [Test]
-    public void Constructor_FlatBox_ZeroCells()
+    /// <summary>A flat or inside-out box throws</summary>
+    [TestCase(0)]
+    [TestCase(-60)]
+    public void Constructor_BadBox_Throws(float height)
     {
-        LogAssert.Expect(LogType.Warning, new Regex("non-positive"));
-        LogAssert.Expect(LogType.Warning, new Regex("zero cells"));
-        SPValues3D grid = new(new float3(0), new float3(60, 0, 60), 6);
-        Assert.AreEqual(0, grid.rows);
+        Assert.Throws<System.ArgumentOutOfRangeException>(() => new SPValues3D(new float3(0), new float3(60, height, 60), 6));
     }
 
-    /// <summary>More than 1024 cells along an axis would reuse keys, which is an error</summary>
-    [Test]
-    public void Constructor_TooManyCells_LogsError()
+    /// <summary>More than 1024 cells along an axis would reuse keys, so it throws</summary>
+    [TestCase(2000, 1)]
+    [TestCase(60, 1e-9f)]
+    public void Constructor_TooManyCells_Throws(float width, float length)
     {
-        LogAssert.Expect(LogType.Error, new Regex($"more than {SPValues3D.MaxCellsPerAxis}"));
-        SPValues3D grid = new(new float3(0), new float3(2000, 1, 1), 1);
-        Assert.AreEqual(2000, grid.columns);
+        Assert.Throws<System.ArgumentOutOfRangeException>(() => new SPValues3D(new float3(0), new float3(width, 1, 1), length));
     }
 
     /// <summary>Exactly 1024 cells is still allowed</summary>
     [Test]
-    public void Constructor_MaxCells_NoError()
+    public void Constructor_MaxCells_Allowed()
     {
         SPValues3D grid = new(new float3(0), new float3(SPValues3D.MaxCellsPerAxis, 1, 1), 1);
         Assert.AreEqual(SPValues3D.MaxCellsPerAxis, grid.columns);
-        LogAssert.NoUnexpectedReceived();
     }
 }

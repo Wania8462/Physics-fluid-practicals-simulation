@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Unity.Collections;
 using Unity.Mathematics;
@@ -24,6 +25,8 @@ public class DepthMeters
 
     private readonly SimulationManager manager;
     private readonly Meter[] meters = new Meter[MaxMeters];
+    /// <summary>Each meter's column centre as (x, z), sent to the GPU</summary>
+    private readonly Vector4[] columnCentres = new Vector4[MaxMeters];
 
     private float time;
     private float nextSample;
@@ -45,32 +48,50 @@ public class DepthMeters
     /// <summary>Puts a meter in the middle of the tank</summary>
     public void Add(int meter)
     {
+        CheckRange(meter);
         meters[meter] = new Meter { depth = manager.SurfaceHeight + manager.Tank.halfSize.y };
         moved = true;
     }
 
-    public void Remove(int meter) => meters[meter] = null;
+    /// <summary>Removes a meter. Removing one that isn't out does nothing</summary>
+    public void Remove(int meter)
+    {
+        CheckRange(meter);
+        meters[meter] = null;
+    }
 
-    public bool Has(int meter) => meters[meter] != null;
+    public bool Has(int meter)
+    {
+        CheckRange(meter);
+        return meters[meter] != null;
+    }
 
     /// <summary>Moves a meter across the tank floor, keeping its whole column inside</summary>
     public void Move(int meter, float x, float z)
     {
+        Meter moving = Get(meter);
         float3 limit = manager.Tank.halfSize - ColumnHalfWidth;
-        meters[meter].x = Mathf.Clamp(x, -limit.x, limit.x);
-        meters[meter].z = Mathf.Clamp(z, -limit.z, limit.z);
+        moving.x = Mathf.Clamp(x, -limit.x, limit.x);
+        moving.z = Mathf.Clamp(z, -limit.z, limit.z);
         moved = true;
     }
 
     /// <summary>The middle of the meter's ray, halfway up the tank</summary>
-    public Vector3 Position(int meter) => new(meters[meter].x, 0, meters[meter].z);
+    public Vector3 Position(int meter)
+    {
+        Meter at = Get(meter);
+        return new Vector3(at.x, 0, at.z);
+    }
 
-    public float Depth(int meter) => meters[meter].depth;
+    public float Depth(int meter) => Get(meter).depth;
 
     /// <summary>Samples from the last seconds, as seconds before the newest one (at most 0) and depth</summary>
     public Vector2[] History(int meter, float seconds)
     {
-        List<Vector2> history = meters[meter].history;
+        if (!(seconds >= 0))
+            throw new ArgumentOutOfRangeException(nameof(seconds), seconds, "The seconds of history have to be 0 or more.");
+
+        List<Vector2> history = Get(meter).history;
         if (history.Count == 0)
             return new Vector2[0];
 
@@ -99,32 +120,39 @@ public class DepthMeters
         moved = false;
         readbackPending = true;
         float sampleTime = time;
-        manager.Buffers["Positions"].ReadAsync<float4>(positions => FinishSample(positions, due, sampleTime), () => readbackPending = false);
+
+        // Empty slots are measured too and ignored, which is cheaper than skipping them on the GPU
+        for (int m = 0; m < MaxMeters; m++)
+            if (meters[m] != null)
+                columnCentres[m] = new Vector4(meters[m].x, meters[m].z);
+
+        manager.MeasureDepthColumns(columnCentres, ColumnHalfWidth);
+        manager.Buffers["DepthColumnSums"].ReadAsync<float>(sums => FinishSample(sums, due, sampleTime), () => readbackPending = false);
     }
 
-    /// <summary>Works out each meter's depth from how much fluid is in its column</summary>
-    private void FinishSample(NativeArray<float4> positions, bool record, float sampleTime)
+    /// <summary>Throws unless the meter is numbered 0 to MaxMeters - 1</summary>
+    private static void CheckRange(int meter)
+    {
+        if (meter < 0 || meter >= MaxMeters)
+            throw new ArgumentOutOfRangeException(nameof(meter), meter, $"Depth meters are numbered 0 to {MaxMeters - 1}.");
+    }
+
+    /// <summary>The meter, throwing if it isn't out</summary>
+    private Meter Get(int meter)
+    {
+        CheckRange(meter);
+        return meters[meter] ?? throw new ArgumentException($"There is no depth meter {meter}.", nameof(meter));
+    }
+
+    /// <summary>Works out each meter's depth from how much fluid is in its column. Internal so tests can feed it sums without a GPU</summary>
+    /// <param name="sums">Weighted particle count in each meter's column</param>
+    internal void FinishSample(NativeArray<float> sums, bool record, float sampleTime)
     {
         // The scene may have closed since the request
         if (!manager) return;
 
         readbackPending = false;
         float radius = ColumnHalfWidth;
-        float[] sums = new float[MaxMeters];
-
-        // ponytail: loops over every particle on the CPU each sample, a few ms. Move it to a kernel if it shows in the profiler
-        for (int i = 0; i < positions.Length; i++)
-        {
-            float4 position = positions[i];
-            for (int m = 0; m < MaxMeters; m++)
-            {
-                if (meters[m] == null) continue;
-
-                // Particles near the middle of the column count most, so readings change smoothly as they cross it
-                sums[m] += FluidMath3D.ColumnWeight(position.xz - new float2(meters[m].x, meters[m].z), radius);
-            }
-        }
-
         float heightPerWeight = FluidMath3D.HeightPerParticle(manager.Spacing, radius * radius);
         for (int m = 0; m < MaxMeters; m++)
         {

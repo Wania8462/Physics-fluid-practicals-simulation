@@ -87,6 +87,54 @@ public class SimulationAPITests
         Assert.AreEqual(viscosity, api.GetViscosity(), 1e-6f);
     }
 
+    /// <summary>Gravity below 0, or not a real number, is rejected and the old gravity kept</summary>
+    [TestCase(-0.01f)]
+    [TestCase(-9.81f)]
+    [TestCase(float.NaN)]
+    [TestCase(float.PositiveInfinity)]
+    [TestCase(float.NegativeInfinity)]
+    public void SetGravity_BadValue_Throws(float gravity)
+    {
+        api.SetGravity(9.81f);
+        var error = Assert.Throws<ArgumentOutOfRangeException>(() => api.SetGravity(gravity));
+        Assert.AreEqual("gravity", error.ParamName);
+        Assert.AreEqual(9.81f, api.GetGravity(), 1e-4f);
+    }
+
+    /// <summary>A density of 0 or less, or not a real number, is rejected and the old density kept</summary>
+    [TestCase(0)]
+    [TestCase(-1000)]
+    [TestCase(float.NaN)]
+    [TestCase(float.PositiveInfinity)]
+    public void SetDensity_BadValue_Throws(float density)
+    {
+        api.SetDensity(1000);
+        var error = Assert.Throws<ArgumentOutOfRangeException>(() => api.SetDensity(density));
+        Assert.AreEqual("density", error.ParamName);
+        Assert.AreEqual(1000, api.GetDensity(), 1e-3f);
+    }
+
+    /// <summary>A viscosity below 0, or not a real number, is rejected and the old viscosity kept</summary>
+    [TestCase(-0.001f)]
+    [TestCase(float.NaN)]
+    [TestCase(float.PositiveInfinity)]
+    public void SetViscosity_BadValue_Throws(float viscosity)
+    {
+        api.SetViscosity(1);
+        var error = Assert.Throws<ArgumentOutOfRangeException>(() => api.SetViscosity(viscosity));
+        Assert.AreEqual("viscosity", error.ParamName);
+        Assert.AreEqual(1, api.GetViscosity(), 1e-6f);
+    }
+
+    /// <summary>The smallest allowed values are accepted: no gravity, no viscosity and a tiny density</summary>
+    [Test]
+    public void SmallestAllowedValues_Accepted()
+    {
+        Assert.DoesNotThrow(() => api.SetGravity(0));
+        Assert.DoesNotThrow(() => api.SetViscosity(0));
+        Assert.DoesNotThrow(() => api.SetDensity(0.001f));
+    }
+
     /// <summary>Pausing is passed to the manager, and no simulation time passes before it runs</summary>
     [Test]
     public void SetPausedAndTime()
@@ -96,6 +144,31 @@ public class SimulationAPITests
         api.SetPaused(false);
         Assert.IsFalse(manager.paused);
         Assert.AreEqual(0, api.GetSimulationTime());
+    }
+    #endregion
+
+    #region Spawn position
+    /// <summary>Things spawn in front of the camera, 0.6 of the 120 wide tank away</summary>
+    [Test]
+    public void GetSpawnPosition_InFrontOfCamera()
+    {
+        // The rig's camera is at z = -200 looking along +z
+        AssertNear(new Vector3(0, 0, -200 + 72), api.GetSpawnPosition());
+    }
+
+    /// <summary>Turning the camera turns where things spawn, also looking straight down</summary>
+    [TestCase(0, 90, 72, 0, -200)]
+    [TestCase(0, -90, -72, 0, -200)]
+    [TestCase(90, 0, 0, -72, -200)]
+    public void GetSpawnPosition_FollowsCameraDirection(float pitch, float yaw, float x, float y, float z)
+    {
+        Camera.main.transform.rotation = Quaternion.Euler(pitch, yaw, 0);
+        AssertNear(new Vector3(x, y, z), api.GetSpawnPosition());
+    }
+
+    private static void AssertNear(Vector3 expected, Vector3 actual)
+    {
+        Assert.Less(Vector3.Distance(expected, actual), 1e-3f, $"Expected {expected}, got {actual}");
     }
     #endregion
 
@@ -208,7 +281,7 @@ public class SimulationAPITests
     }
 
     /// <summary>Not a number isn't a mass or a volume</summary>
-    [Test, Category("KnownBug")]
+    [Test]
     public void AddBody_NotANumber_Throws()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => AddCube(float.NaN), "A NaN mass was accepted");
@@ -238,7 +311,7 @@ public class SimulationAPITests
     }
 
     /// <summary>SetBodyMass rejects not a number</summary>
-    [Test, Category("KnownBug")]
+    [Test]
     public void SetBodyMass_NotANumber_Throws()
     {
         int id = AddCube();
@@ -264,6 +337,39 @@ public class SimulationAPITests
         Assert.Throws<ArgumentOutOfRangeException>(() => api.SetBodyShape(id, BodyShape3D.Cube, 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => api.SetBodyShape(id, BodyShape3D.Scale, OneLitre));
         Assert.Throws<ArgumentException>(() => api.SetBodyShape(42, BodyShape3D.Cube, OneLitre));
+    }
+
+    /// <summary>A new shape too big for the tank is rejected, and the body keeps its old shape and size</summary>
+    [Test]
+    public void SetBodyShape_TooBigForTank_Throws()
+    {
+        int id = AddCube();
+        float tooBig = math.pow(120f / LengthScale, 3);
+
+        var error = Assert.Throws<ArgumentOutOfRangeException>(() => api.SetBodyShape(id, BodyShape3D.Cube, tooBig));
+        Assert.AreEqual("volume", error.ParamName);
+        Assert.AreEqual(BodyShape3D.Cube, manager.settings.bodies[id].shape);
+        Assert.AreEqual(10, manager.settings.bodies[id].bodyRadius, 1e-3f);
+    }
+
+    /// <summary>A sphere just inside the tank's 59.5 inner half size fits, one just over it doesn't</summary>
+    [Test]
+    public void SetBodyShape_SphereAtTankLimit()
+    {
+        int id = AddCube();
+        float Volume(float radius) => RigidBodyMath3D.SphereVolume(radius) / math.pow(LengthScale, 3);
+
+        Assert.DoesNotThrow(() => api.SetBodyShape(id, BodyShape3D.Sphere, Volume(59)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => api.SetBodyShape(id, BodyShape3D.Sphere, Volume(60)));
+    }
+
+    /// <summary>Asking where a body is, or how far under it is, for a body that isn't there says so</summary>
+    [TestCase(-1)]
+    [TestCase(99)]
+    public void BodyReadings_MissingId_Throw(int id)
+    {
+        Assert.Throws<ArgumentException>(() => api.GetBodyPosition(id));
+        Assert.Throws<ArgumentException>(() => api.GetSubmergedPercent(id));
     }
 
     /// <summary>Removing a body that isn't there is an error</summary>
@@ -307,11 +413,11 @@ public class SimulationAPITests
     }
 
     /// <summary>Moving or measuring a body that isn't there should say there's no such body</summary>
-    [Test, Category("KnownBug")]
+    [Test]
     public void MoveBodyAndBounds_MissingId_ThrowArgumentException()
     {
-        Assert.Throws<ArgumentException>(() => api.MoveBody(999, Vector3.zero), "MoveBody threw the wrong exception");
-        Assert.Throws<ArgumentException>(() => api.GetBodyBounds(999), "GetBodyBounds threw the wrong exception");
+        Assert.Throws<ArgumentException>(() => api.MoveBody(999, Vector3.zero));
+        Assert.Throws<ArgumentException>(() => api.GetBodyBounds(999));
     }
 
     /// <summary>Letting go of a body that isn't there is ignored, its window may have closed mid-drag</summary>
@@ -402,7 +508,7 @@ public class SimulationAPITests
     }
 
     /// <summary>Removing a scale's body directly has to free the scale too, so it can be placed again</summary>
-    [Test, Category("KnownBug")]
+    [Test]
     public void RemoveBody_OfScale_FreesScale()
     {
         api.AddScale(0);
@@ -461,14 +567,67 @@ public class SimulationAPITests
         Assert.Catch(() => api.HasDepthMeter(-1));
         Assert.Catch(() => api.GetDepthMeterReading(0), "Meter 0 was never added");
     }
+
+    /// <summary>Using a meter that was never added says there's no such meter</summary>
+    [Test]
+    public void DepthMeter_NotAdded_ThrowsArgumentException()
+    {
+        Assert.Throws<ArgumentException>(() => api.MoveDepthMeter(0, 1, 1));
+        Assert.Throws<ArgumentException>(() => api.GetDepthMeterPosition(0));
+        Assert.Throws<ArgumentException>(() => api.GetDepthMeterBounds(0, 16));
+        Assert.Throws<ArgumentException>(() => api.GetDepthMeterReading(0));
+        Assert.Throws<ArgumentException>(() => api.GetDepthMeterHistory(0, 10));
+    }
+
+    /// <summary>A removed meter can't be read any more</summary>
+    [Test]
+    public void DepthMeter_Removed_ThrowsArgumentException()
+    {
+        api.AddDepthMeter(2);
+        api.RemoveDepthMeter(2);
+        Assert.Throws<ArgumentException>(() => api.GetDepthMeterReading(2));
+    }
+
+    /// <summary>Removing a meter that isn't out is allowed, as a depth meter window removes both of its rays</summary>
+    [Test]
+    public void RemoveDepthMeter_NotAdded_Ignored()
+    {
+        Assert.DoesNotThrow(() => api.RemoveDepthMeter(3));
+    }
+
+    /// <summary>Meters outside 0 to MaxMeters - 1 are out of range for every call</summary>
+    [TestCase(-1)]
+    [TestCase(DepthMeters.MaxMeters)]
+    [TestCase(int.MaxValue)]
+    public void DepthMeter_OutOfRange_ThrowsArgumentOutOfRange(int meter)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => api.AddDepthMeter(meter));
+        Assert.Throws<ArgumentOutOfRangeException>(() => api.RemoveDepthMeter(meter));
+        Assert.Throws<ArgumentOutOfRangeException>(() => api.HasDepthMeter(meter));
+        Assert.Throws<ArgumentOutOfRangeException>(() => api.MoveDepthMeter(meter, 0, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => api.GetDepthMeterReading(meter));
+    }
+
+    /// <summary>History over a negative or not a number span of time is rejected, a span of 0 is allowed</summary>
+    [TestCase(-1)]
+    [TestCase(float.NaN)]
+    public void GetDepthMeterHistory_BadSeconds_Throws(float seconds)
+    {
+        api.AddDepthMeter(0);
+        Assert.DoesNotThrow(() => api.GetDepthMeterHistory(0, 0));
+        var error = Assert.Throws<ArgumentOutOfRangeException>(() => api.GetDepthMeterHistory(0, seconds));
+        Assert.AreEqual("seconds", error.ParamName);
+    }
     #endregion
 
     #region Wave dipper
-    /// <summary>A scene without a wave dipper can't add one</summary>
+    /// <summary>A scene without a wave dipper can't add, set or remove one</summary>
     [Test]
-    public void AddDipper_NoDipperInScene_Throws()
+    public void Dipper_NoDipperInScene_Throws()
     {
-        Assert.Catch(() => api.AddDipper());
+        Assert.Throws<InvalidOperationException>(() => api.AddDipper());
+        Assert.Throws<InvalidOperationException>(() => api.SetDipper(true, 0.15f, 0.03f));
+        Assert.Throws<InvalidOperationException>(() => api.RemoveDipper());
     }
     #endregion
 }

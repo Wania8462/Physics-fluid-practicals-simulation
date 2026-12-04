@@ -1,8 +1,5 @@
 // Positions and velocities are float4 with w unused, for GPU alignment
 
-#define PI 3.14159265359
-
-float Distance(float4 p1, float4 p2);
 float DistanceSq(float4 p1, float4 p2);
 float Pow3(float x);
 
@@ -12,27 +9,10 @@ float4 ViscosityImpulse(float deltaTime, float strength, float relativeDistance,
     return deltaTime * (1.0 - relativeDistance) * strength * inwardVelocity * unitVector;
 }
 
-float4 UnitVector(float4 initialVector, float4 finalVector)
-{
-    return (finalVector - initialVector) / Distance(initialVector, finalVector);
-}
-
-float4 UnitVector(float4 initialVector, float4 finalVector, float distance)
-{
-    return (finalVector - initialVector) / distance;
-}
-
 // Smoothing kernel for density: largest at the centre, zero at the radius
 float Poly6(float distanceSq, float radiusSq, float factor)
 {
     return factor * Pow3(max(radiusSq - distanceSq, 0.0));
-}
-
-// Direction and strength of the push between two particles
-float4 SpikyGradient(float distance, float radius, float factor, float4 towardsNeighbour)
-{
-    float overlap = radius - distance;
-    return factor * overlap * overlap * towardsNeighbour;
 }
 
 // Cohesion kernel (Akinci et al. 2013): pulls neighbours together, but pushes closer than about 0.28 of the radius so
@@ -43,6 +23,13 @@ float CohesionKernel(float distance, float radius, float factor)
     if (2.0 * distance <= radius)
         spline = 2.0 * spline - Pow3(radius * radius) / 64.0;
     return factor * spline;
+}
+
+// How much of a particle counts towards a square column: 1 at its centre, 0 at its edge
+float ColumnWeight(float2 offset, float halfWidth)
+{
+    float2 weight = saturate(1.0 - abs(offset) / halfWidth);
+    return weight.x * weight.y;
 }
 
 // Density a wall adds to a nearby particle, as if there were fluid beyond it
@@ -64,11 +51,6 @@ float DistanceSq(float4 p1, float4 p2)
 {
     float3 d = p2.xyz - p1.xyz;
     return dot(d, d);
-}
-
-float Distance(float4 p1, float4 p2)
-{
-    return sqrt(DistanceSq(p1, p2));
 }
 
 float Pow3(float x)

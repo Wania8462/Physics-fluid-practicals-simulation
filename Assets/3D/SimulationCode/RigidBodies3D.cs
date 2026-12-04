@@ -101,8 +101,6 @@ public static class RigidBodies3D
     public const int ContactSlotSize = (4 + MaxScales) * 4;
 
     public const int ForceCount = 3;
-    /// <summary>Matches ForceBuoyancy in RigidBodyMath3D.hlsl</summary>
-    public const int ForceBuoyancy = 2;
 
     /// <summary>Builds every valid body in the inspector array</summary>
     public static RigidBodyData3D Build(RigidBodySettings3D[] inspectorBodies, Spawn3DParticles spawn, float interactionRadius, Tank tank)

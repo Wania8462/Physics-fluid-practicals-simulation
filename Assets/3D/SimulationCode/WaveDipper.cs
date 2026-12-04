@@ -77,13 +77,23 @@ public class WaveDipper : MonoBehaviour
         targetAmplitude = amplitude;
     }
 
+    /// <summary>The amplitude the bar eases towards: the one asked for, cut so the stroke fits the bar's height and is slow enough for the water to follow</summary>
+    /// <param name="gravity">The simulation's gravity, in sim units, either sign</param>
+    internal float TargetAmplitude(float gravity)
+    {
+        if (!on)
+            return 0;
+
+        // Standing still has no acceleration, even with no gravity, where the formula would give 0 / 0
+        float accelerationLimit = frequency > 0 ? FluidMath3D.AmplitudeForAcceleration(maxAcceleration * math.abs(gravity), frequency) : float.PositiveInfinity;
+        float limit = math.min(halfHeight - clearance / 2, accelerationLimit);
+        return math.min(targetAmplitude, limit);
+    }
+
     /// <summary>Moves the bar up and down by one step. The phase carries on, so changing the frequency doesn't make it jump</summary>
     private void Move(float dt)
     {
-        // The stroke has to fit the bar's height, and be slow enough for the water to follow it
-        float limit = math.min(halfHeight - clearance / 2, FluidMath3D.AmplitudeForAcceleration(maxAcceleration * math.abs(manager.settings.gravity), frequency));
-        float target = on ? math.min(targetAmplitude, limit) : 0;
-        amplitude = Mathf.MoveTowards(amplitude, target, easeSpeed * dt);
+        amplitude = Mathf.MoveTowards(amplitude, TargetAmplitude(manager.settings.gravity), easeSpeed * dt);
         lift = Mathf.MoveTowards(lift, 0, easeSpeed * dt);
         phase = FluidMath3D.AdvancePhase(phase, frequency, dt);
 

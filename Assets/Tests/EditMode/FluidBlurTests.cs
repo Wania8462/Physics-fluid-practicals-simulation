@@ -75,6 +75,8 @@ public class FluidBlurTests
         finally
         {
             Object.DestroyImmediate(source);
+            // Blit leaves the target active
+            RenderTexture.active = null;
             target.Release();
             Object.DestroyImmediate(target);
         }

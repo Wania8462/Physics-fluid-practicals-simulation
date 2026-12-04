@@ -30,6 +30,7 @@
 #pragma kernel SmoothBodyForces
 #pragma kernel ResolveBodyCollisions
 #pragma kernel MeasureSubmergedBody
+#pragma kernel MeasureDepthColumns
 
 #include "FluidMath3D.hlsl"
 #include "RigidBodyMath3D.hlsl"
@@ -517,6 +518,48 @@ void CopySortedParticles (uint3 id : SV_DispatchThreadID)
     Positions[id.x] = SortedPositions[id.x];
     PrevPositions[id.x] = SortedPrevPositions[id.x];
     Velocities[id.x] = SortedVelocities[id.x];
+}
+
+// ---------- Depth meters ----------
+#define DepthThreads 256
+#define MaxDepthMeters 8
+
+// Each meter's column centre on the floor, as (x, z). Matches DepthMeters.MaxMeters
+float4 depthColumns[MaxDepthMeters];
+float depthColumnHalfWidth;
+// Weighted particle count in each column
+RWStructuredBuffer<float> DepthColumnSums;
+
+groupshared float depthPartials[DepthThreads][MaxDepthMeters];
+
+// Sums every particle's weight in each meter's column, split across one group's threads
+[numthreads(DepthThreads,1,1)]
+void MeasureDepthColumns (uint3 threadId : SV_GroupThreadID)
+{
+    uint t = threadId.x;
+    uint m;
+    float sums[MaxDepthMeters];
+    for (m = 0; m < MaxDepthMeters; m++) sums[m] = 0;
+
+    for (uint i = t; i < numParticles; i += DepthThreads)
+    {
+        float2 position = PositionsRO[i].xz;
+        for (m = 0; m < MaxDepthMeters; m++)
+            sums[m] += ColumnWeight(position - depthColumns[m].xy, depthColumnHalfWidth);
+    }
+
+    for (m = 0; m < MaxDepthMeters; m++) depthPartials[t][m] = sums[m];
+    GroupMemoryBarrierWithGroupSync();
+
+    for (uint stride = DepthThreads / 2; stride > 0; stride /= 2)
+    {
+        if (t < stride)
+            for (m = 0; m < MaxDepthMeters; m++) depthPartials[t][m] += depthPartials[t + stride][m];
+        GroupMemoryBarrierWithGroupSync();
+    }
+
+    if (t < MaxDepthMeters)
+        DepthColumnSums[t] = depthPartials[0][t];
 }
 
 // ---------- Rigid bodies ----------

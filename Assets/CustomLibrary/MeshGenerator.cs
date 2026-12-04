@@ -26,34 +26,6 @@ public static class MeshGenerator
         return mesh;
     }
 
-    /// <summary>Flat strip from start to end, null if they're the same point</summary>
-    public static Mesh Line(float2 start, float2 end, float width)
-    {
-        float2 perpendicular = end - start;
-        float magnitude = math.length(perpendicular);
-        if (magnitude < Mathf.Epsilon) return null;
-        perpendicular = new(-perpendicular.y, perpendicular.x);
-        perpendicular /= Mathf.Sqrt(perpendicular.x * perpendicular.x + perpendicular.y * perpendicular.y);
-        perpendicular *= width * 0.5f;
-
-        Vector3[] verticies = new Vector3[]
-        {
-                new(start.x + perpendicular.x, start.y + perpendicular.y),
-                new(start.x - perpendicular.x, start.y - perpendicular.y),
-                new(end.x + perpendicular.x, end.y + perpendicular.y),
-                new(end.x - perpendicular.x, end.y - perpendicular.y)
-        };
-
-        int[] triangles = new int[] { 1, 0, 2, 1, 2, 3 };
-        Mesh mesh = new()
-        {
-            vertices = verticies,
-            triangles = triangles
-        };
-
-        return mesh;
-    }
-
     /// <summary>The 12 edges of a box centred on the origin, as lines</summary>
     public static Mesh WireBox(float3 size)
     {
@@ -78,20 +50,14 @@ public static class MeshGenerator
         return mesh;
     }
 
-    /// <summary>Flat disc in the XY plane, null for a bad radius or resolution</summary>
+    /// <summary>Flat disc in the XY plane, throws for a bad radius or resolution</summary>
     public static Mesh Circle(float radius, int resolution)
     {
-        if (radius <= 0)
-        {
-            Debug.LogError($"Mesh generator: Mesh can't have radius of {radius}");
-            return null;
-        }
+        if (!(radius > 0))
+            throw new ArgumentOutOfRangeException(nameof(radius), radius, "The radius has to be a number above 0.");
 
         if (resolution <= 0)
-        {
-            Debug.LogError($"Mesh generator: Mesh can't have resolution of {resolution}");
-            return null;
-        }
+            throw new ArgumentOutOfRangeException(nameof(resolution), resolution, "The resolution has to be above 0.");
 
         Vector3[] verticies = new Vector3[4 * resolution + 1];
         int[] triangles = new int[resolution * 12];
@@ -123,70 +89,5 @@ public static class MeshGenerator
         };
 
         return mesh;
-    }
-
-    /// <summary>One mesh per marching squares case</summary>
-    public static Mesh[] MarchingSquareVariations()
-    {
-        const float Up = 0.5f;
-        const float RightDir = 0.5f;
-        const float Down = -0.5f;
-        const float LeftDir = -0.5f;
-        const int TL = 0;
-        const int TR = 1;
-        const int BL = 2;
-        const int BR = 3;
-
-        const int Top = 4;
-        const int Right = 5;
-        const int Bottom = 6;
-        const int Left = 7;
-
-        Vector3[] vertices =
-        {
-            new(LeftDir, Up),
-            new(RightDir, Up),
-            new(LeftDir, Down),
-            new(RightDir, Down),
-
-            new(0, Up),
-            new(RightDir, 0),
-            new(0, Down),
-            new(LeftDir, 0)
-        };
-
-        // Indexed by which corners are filled: TL = 1, TR = 2, BR = 4, BL = 8
-        int[][] triangles = new int[][]
-        {
-            new int[] { },
-            new int[] { Left, TL, Top },
-            new int[] { Top, TR, Right },
-            new int[] { Left, TL, TR,  Left, TR, Right },
-            new int[] { Right, BR, Bottom },
-            new int[] { Left, TL, Top,  Right, BR, Bottom },
-            new int[] { Top, TR, BR,  Top, BR, Bottom },
-            new int[] { Left, TL, TR,  Left, TR, BR,  Left, BR, Bottom },
-            new int[] { Bottom, BL, Left },
-            new int[] { Top, Bottom, BL,  Top, BL, TL },
-            new int[] { Top, TR, Right,  Bottom, BL, Left },
-            new int[] { TL, TR, Right,  TL, Right, Bottom,  TL, Bottom, BL },
-            new int[] { Right, BR, BL,  Right, BL, Left },
-            new int[] { TL, Top, Right,  TL, Right, BR,  TL, BR, BL },
-            new int[] { Top, TR, BR,  Top, BR, BL,  Top, BL, Left },
-            new int[] { TL, TR, BR,  TL, BR, BL }
-        };
-
-        var meshes = new Mesh[16];
-
-        for (int i = 0; i < triangles.Length; i++)
-        {
-            meshes[i] = new Mesh()
-            {
-                vertices = vertices,
-                triangles = triangles[i]
-            };
-        }
-
-        return meshes;
     }
 }

@@ -34,13 +34,13 @@ public class Visualiser : MonoBehaviour
 
     /// <summary>Small gap so the marks don't flicker against the ruler, in sim units</summary>
     private const float RulerMarkGap = 0.05f;
-    private const float RulerMarkHalfWidth = 0.15f;
+    internal const float RulerMarkHalfWidth = 0.15f;
     /// <summary>A number every this many marks</summary>
-    private const int RulerNumberInterval = 5;
+    internal const int RulerNumberInterval = 5;
     /// <summary>Size of each number's box along and across the ruler, in sim units</summary>
     private const float RulerNumberWidth = 8, RulerNumberHeight = 4.5f;
     /// <summary>Space kept between a number and the end of the ruler, in sim units</summary>
-    private const float RulerNumberEndMargin = 0.5f;
+    internal const float RulerNumberEndMargin = 0.5f;
 
     private const int ArrowsPerBody = 4;
     private static readonly Vector2 ValuePadding = new(8, 4);
@@ -290,8 +290,7 @@ public class Visualiser : MonoBehaviour
         RulerDrawing ruler = rulers[index].Value;
         marks.root.SetPositionAndRotation(ruler.start, ruler.rotation);
 
-        // The small extra stops a ruler of exactly n cm counting as n - 1 from rounding
-        int centimetres = Mathf.FloorToInt(ruler.size.z / ruler.centimetre + 0.001f);
+        int centimetres = RulerCentimetres(ruler);
         int numbers = centimetres / RulerNumberInterval + 1;
 
         if (centimetres != marks.centimetres)
@@ -304,19 +303,33 @@ public class Visualiser : MonoBehaviour
         KeepRulerNumbersOnRuler(marks, ruler, numbers);
     }
 
+    /// <summary>Whole centimetres along the ruler, so how many marks it has after the 0</summary>
+    internal static int RulerCentimetres(RulerDrawing ruler)
+    {
+        // The small extra stops a ruler of exactly n cm counting as n - 1 from rounding
+        return Mathf.FloorToInt(ruler.size.z / ruler.centimetre + 0.001f);
+    }
+
     /// <summary>Puts each number at its mark, moved in just enough to stay within the ruler's ends</summary>
     private static void KeepRulerNumbersOnRuler(RulerMarks marks, RulerDrawing ruler, int count)
     {
         for (int i = 0; i < count; i++)
         {
-            float inset = marks.numberHalfWidths[i] + RulerNumberEndMargin;
-            float mark = i * RulerNumberInterval * ruler.centimetre;
-
             Transform number = marks.numbers[i].transform;
             Vector3 position = number.localPosition;
-            position.z = Mathf.Clamp(mark, inset, Mathf.Max(inset, ruler.size.z - inset));
+            position.z = RulerNumberPosition(ruler, i, marks.numberHalfWidths[i]);
             number.localPosition = position;
         }
+    }
+
+    /// <summary>How far along the ruler a number goes: at its mark, unless that would put it past an end</summary>
+    /// <param name="index">0 for the number at 0 cm, 1 for the next one and so on</param>
+    /// <param name="halfWidth">Half the number's width along the ruler</param>
+    internal static float RulerNumberPosition(RulerDrawing ruler, int index, float halfWidth)
+    {
+        float inset = halfWidth + RulerNumberEndMargin;
+        float mark = index * RulerNumberInterval * ruler.centimetre;
+        return Mathf.Clamp(mark, inset, Mathf.Max(inset, ruler.size.z - inset));
     }
 
     private RulerMarks CreateRulerMarks(int index)
@@ -329,7 +342,7 @@ public class Visualiser : MonoBehaviour
     }
 
     /// <summary>A thin flat mark at every centimetre from the ruler's long edge, longer every 5 and longest every 10</summary>
-    private static void BuildRulerMarkMesh(Mesh mesh, RulerDrawing ruler, int centimetres)
+    internal static void BuildRulerMarkMesh(Mesh mesh, RulerDrawing ruler, int centimetres)
     {
         float width = ruler.size.x;
         float edge = width / 2;

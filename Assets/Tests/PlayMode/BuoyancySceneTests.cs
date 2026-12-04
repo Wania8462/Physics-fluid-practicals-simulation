@@ -9,10 +9,9 @@ using static PlayModeHelpers;
 /// <summary>The buoyancy practical scene, run for real: spawning limits, window spam and typing into windows</summary>
 public class BuoyancySceneTests
 {
-    private const string Warning = "Warning";
-
     private WindowManager windows;
     private SimulationAPI api;
+    private SimulationManager manager;
 
     [UnitySetUp]
     public IEnumerator LoadPractical()
@@ -20,13 +19,7 @@ public class BuoyancySceneTests
         yield return LoadScene("BuoyancyPractical");
         windows = Find<WindowManager>();
         api = Find<SimulationAPI>();
-    }
-
-    /// <summary>The open warning's text, null when there's none</summary>
-    private static string WarningText()
-    {
-        Window warning = Windows(Warning).LastOrDefault();
-        return warning ? string.Join("\n", warning.fields.Where(f => f.fieldType == FieldType.Text).Select(f => f.name)) : null;
+        manager = Find<SimulationManager>();
     }
 
     #region Object limit
@@ -35,7 +28,7 @@ public class BuoyancySceneTests
     public IEnumerator Objects_PastLimit_WarnAndGreyOut()
     {
         UnityEngine.UI.Button button = ButtonCalling(nameof(WindowManager.CreateObjectWindow));
-        Assert.AreEqual(1, Alpha(button), "The button starts greyed out");
+        Assert.AreEqual(1, Alpha(button), "The button is greyed out before anything has been spawned");
 
         for (int i = 0; i < RigidBodies3D.MaxBodies && api.CanAddBody(); i++)
         {
@@ -140,8 +133,9 @@ public class BuoyancySceneTests
             yield return null;
         }
 
-        Assert.AreEqual(50, Windows("Fluid properties").Length);
-        Assert.AreEqual(50, Windows("Gravity properties").Length);
+        Assert.AreEqual(1, Windows("Fluid properties").Length);
+        Assert.AreEqual(1, Windows("Gravity properties").Length);
+        Assert.AreEqual(1, Windows("Visualisation").Length);
         Assert.LessOrEqual(BodyCount(api), RigidBodies3D.MaxBodies);
         Assert.LessOrEqual(Windows(Warning).Length, 1);
 
@@ -151,6 +145,18 @@ public class BuoyancySceneTests
 
         Assert.AreEqual(bodiesBefore, BodyCount(api), "Closing the windows didn't remove their bodies");
         LogAssert.NoUnexpectedReceived();
+    }
+
+    /// <summary>A properties window can be opened again as soon as it's closed</summary>
+    [UnityTest]
+    public IEnumerator ClosedPropertiesWindow_CanReopen()
+    {
+        windows.CreateGravityWindow();
+        yield return null;
+        Windows("Gravity properties")[0].Close();
+
+        windows.CreateGravityWindow();
+        Assert.AreEqual(1, Windows("Gravity properties").Length);
     }
 
     /// <summary>The same warning asked for twice shows once</summary>
@@ -259,7 +265,7 @@ public class BuoyancySceneTests
         }
 
         Vector3 position = api.GetBodyPosition(id);
-        float3 half = Find<SimulationManager>().Tank.halfSize;
+        float3 half = manager.Tank.halfSize;
         Assert.IsTrue(math.all(math.abs((float3)position) <= half), $"The body left the tank: {position}");
         Assert.That(submerged, Is.InRange(0f, 100f));
         Assert.IsTrue(api.GetBodyBounds(id).size.x > 0);
@@ -279,6 +285,82 @@ public class BuoyancySceneTests
 
         Assert.IsFalse(float.IsNaN(reading) || float.IsInfinity(reading));
         Assert.GreaterOrEqual(reading, -1e-3f);
+    }
+
+    /// <summary>A body moved while paused reads back exactly where it was put</summary>
+    [UnityTest]
+    public IEnumerator GetBodyPosition_WhereItWasMoved()
+    {
+        api.SetPaused(true);
+        int id = api.AddBody(BodyShape3D.Sphere, 0.001f, 1);
+        Vector3 target = new(10, -5, 3);
+        api.MoveBody(id, target);
+        yield return Frames(3);
+
+        Vector3 position = api.GetBodyPosition(id);
+        Assert.Less(Vector3.Distance(target, position), 1e-3f, $"Expected {target}, read {position}");
+    }
+
+    /// <summary>A heavy body let go above the water falls</summary>
+    [UnityTest]
+    public IEnumerator GetBodyPosition_ReleasedBodyFalls()
+    {
+        int id = api.AddBody(BodyShape3D.Sphere, 0.001f, 5);
+        float radius = manager.settings.bodies[id].bodyRadius;
+        float y = AboveWater(radius);
+
+        api.MoveBody(id, new Vector3(0, y, 0));
+        api.ReleaseBody(id);
+        yield return Frames(30);
+
+        Assert.Less(api.GetBodyPosition(id).y, y - radius / 2, "The body didn't fall");
+    }
+
+    /// <summary>A body held at the bottom of the fluid reads close to fully under</summary>
+    [UnityTest]
+    public IEnumerator GetSubmergedPercent_HeldUnderwater_NearlyAll()
+    {
+        int id = api.AddBody(BodyShape3D.Sphere, 0.001f, 1);
+        float radius = manager.settings.bodies[id].bodyRadius;
+        float y = -manager.Tank.innerHalfSize.y + radius + 2 * manager.Spacing;
+        Assume.That(manager.SurfaceHeight - (y + radius), Is.GreaterThan(2 * manager.Spacing), "The fluid is too shallow to hold the body under");
+
+        yield return HoldAndMeasure(id, y);
+        Assert.Greater(submerged, 99, "A body under the water isn't reading as under");
+    }
+
+    /// <summary>A body held above the fluid reads close to 0 under</summary>
+    [UnityTest]
+    public IEnumerator GetSubmergedPercent_HeldAboveWater_NearlyNone()
+    {
+        int id = api.AddBody(BodyShape3D.Sphere, 0.001f, 1);
+        float radius = manager.settings.bodies[id].bodyRadius;
+
+        yield return HoldAndMeasure(id, AboveWater(radius));
+        Assert.Less(submerged, 1, "A body above the water is reading as under");
+    }
+
+    /// <summary>The last reading of HoldAndMeasure</summary>
+    private float submerged;
+
+    /// <summary>Holds a body at this height for a few seconds, asking how far under it is every frame as the UI does</summary>
+    private IEnumerator HoldAndMeasure(int id, float y)
+    {
+        for (int i = 0; i < 300; i++)
+        {
+            api.MoveBody(id, new Vector3(0, y, 0));
+            submerged = api.GetSubmergedPercent(id);
+            Assert.That(submerged, Is.InRange(0f, 100f));
+            yield return null;
+        }
+    }
+
+    /// <summary>A height a little above the water for a body of this radius, skipping the test if the tank has no room there</summary>
+    private float AboveWater(float radius)
+    {
+        float y = manager.SurfaceHeight + radius + 4 * manager.Spacing;
+        Assume.That(y + radius, Is.LessThan(manager.Tank.innerHalfSize.y - manager.Spacing), "No room above the water");
+        return y;
     }
 
     /// <summary>Pausing stops simulation time</summary>

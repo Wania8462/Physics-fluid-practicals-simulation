@@ -24,8 +24,6 @@ public class Palette
     public Color onAccent = Rgb(0x191610);
     public Color textPrimary = Rgb(0xE6E9EF);
     public Color textSecondary = Rgb(0x8B93A5);
-    public Color textDisabled = Rgb(0x4B5263);
-    public Color warning = Rgb(0xFFCC00);
     public Color error = Rgb(0xEF4444);
 
     /// <summary>The light theme's colours</summary>
@@ -39,7 +37,6 @@ public class Palette
             border = Rgb(0xD9DCE3),
             textPrimary = Rgb(0x191610),
             textSecondary = Rgb(0x5B6373),
-            textDisabled = Rgb(0xB4BAC6),
         };
     }
 
@@ -57,7 +54,7 @@ public class Palette
 public class UITheme : MonoBehaviour
 {
     /// <summary>Text needs at least this much contrast against what's behind it to read easily</summary>
-    private const float MinContrast = 4.5f;
+    internal const float MinContrast = 4.5f;
 
     public Palette darkColors = new();
     public Palette lightColors = Palette.Light();
@@ -78,8 +75,6 @@ public class UITheme : MonoBehaviour
     public float controlRadius = 6;
     /// <summary>Space around and between the rows of a window</summary>
     public float spacing = 8;
-    /// <summary>How far a window's shadow spreads</summary>
-    public float shadow = 4;
     /// <summary>How many times bigger everything is on the menus, the settings screen and the settings card</summary>
     public float pageScale = 2.5f;
 
@@ -136,27 +131,36 @@ public class UITheme : MonoBehaviour
     {
         foreach ((string theme, Palette colors) in new[] { ("dark", darkColors), ("light", lightColors) })
         {
-            (string, Color, string, Color)[] pairs =
-            {
-                ("textPrimary", colors.textPrimary, "background", colors.background),
-                ("textPrimary", colors.textPrimary, "panel", colors.panel),
-                ("textPrimary", colors.textPrimary, "control", colors.control),
-                ("textSecondary", colors.textSecondary, "panel", colors.panel),
-                ("onAccent", colors.onAccent, "titleBar", colors.titleBar),
-                ("onAccent", colors.onAccent, "accent", colors.accent),
-            };
-
-            foreach ((string text, Color fore, string surface, Color back) in pairs)
-            {
-                float contrast = Contrast(fore, back);
-                if (contrast < MinContrast)
-                    Debug.LogWarning($"UITheme {theme}: {text} on {surface} has a contrast of {contrast:0.0}:1, under {MinContrast}:1 it's hard to read", this);
-            }
+            foreach (string problem in HardToRead(colors))
+                Debug.LogWarning($"UITheme {theme}: {problem}", this);
         }
     }
 
+    /// <summary>Each text colour of the palette that's hard to read on what's behind it, described</summary>
+    internal static List<string> HardToRead(Palette colors)
+    {
+        (string, Color, string, Color)[] pairs =
+        {
+            ("textPrimary", colors.textPrimary, "background", colors.background),
+            ("textPrimary", colors.textPrimary, "panel", colors.panel),
+            ("textPrimary", colors.textPrimary, "control", colors.control),
+            ("textSecondary", colors.textSecondary, "panel", colors.panel),
+            ("onAccent", colors.onAccent, "titleBar", colors.titleBar),
+            ("onAccent", colors.onAccent, "accent", colors.accent),
+        };
+
+        List<string> problems = new();
+        foreach ((string text, Color fore, string surface, Color back) in pairs)
+        {
+            float contrast = Contrast(fore, back);
+            if (contrast < MinContrast)
+                problems.Add($"{text} on {surface} has a contrast of {contrast:0.0}:1, under {MinContrast}:1 it's hard to read");
+        }
+        return problems;
+    }
+
     /// <returns>From 1 (the same colour) to 21 (black on white)</returns>
-    private static float Contrast(Color a, Color b)
+    internal static float Contrast(Color a, Color b)
     {
         float brighter = Mathf.Max(Brightness(a), Brightness(b));
         float darker = Mathf.Min(Brightness(a), Brightness(b));
