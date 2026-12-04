@@ -209,7 +209,7 @@ public class Spawn3DParticles : MonoBehaviour
         float3 size = TankSize;
 
         if (math.any(size <= 0))
-            Debug.LogWarning($"Spawn particles: tank size is {size}");
+            throw new System.InvalidOperationException($"The tank size has to be above 0 on every axis, got {size}. Check the particle box size and tank padding.");
 
         return new Tank(size, particleRadius);
     }

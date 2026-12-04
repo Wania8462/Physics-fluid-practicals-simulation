@@ -1,9 +1,7 @@
 using System.Linq;
-using System.Text.RegularExpressions;
 using NUnit.Framework;
 using Unity.Mathematics;
 using UnityEngine;
-using UnityEngine.TestTools;
 
 /// <summary>MeshGenerator: simple meshes built in code</summary>
 public class MeshGeneratorTests
@@ -50,14 +48,14 @@ public class MeshGeneratorTests
         Assert.IsTrue(mesh.triangles.All(i => i >= 0 && i < mesh.vertexCount));
     }
 
-    /// <summary>A radius or resolution of 0 or less logs an error and gives no mesh</summary>
+    /// <summary>A radius or resolution of 0 or less, or a NaN radius, throws</summary>
     [TestCase(0, 8)]
     [TestCase(-1, 8)]
+    [TestCase(float.NaN, 8)]
     [TestCase(5, 0)]
     [TestCase(5, -2)]
-    public void Circle_BadInput_LogsErrorAndReturnsNull(float radius, int resolution)
+    public void Circle_BadInput_Throws(float radius, int resolution)
     {
-        LogAssert.Expect(LogType.Error, new Regex("Mesh generator"));
-        Assert.IsNull(MeshGenerator.Circle(radius, resolution));
+        Assert.Throws<System.ArgumentOutOfRangeException>(() => MeshGenerator.Circle(radius, resolution));
     }
 }

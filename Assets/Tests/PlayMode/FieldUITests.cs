@@ -149,7 +149,7 @@ public class FieldUITests
     }
 
     /// <summary>"NaN" parses as a float but isn't a number the simulation can use</summary>
-    [Test, Category("KnownBug")]
+    [Test]
     public void NaN_Rejected()
     {
         Enter("NaN");

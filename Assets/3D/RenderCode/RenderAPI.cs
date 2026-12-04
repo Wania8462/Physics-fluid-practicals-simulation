@@ -103,7 +103,7 @@ public class RenderAPI : MonoBehaviour
     /// <summary>SimulationAPI.ForceScale, so the values read in newtons</summary>
     public void SetNewtonScale(float forcePerNewton)
     {
-        if (forcePerNewton <= 0)
+        if (!(forcePerNewton > 0))
             throw new ArgumentOutOfRangeException(nameof(forcePerNewton), forcePerNewton, "The newton scale has to be above 0.");
 
         visualiser.forcePerNewton = forcePerNewton;

@@ -133,8 +133,9 @@ public class BuoyancySceneTests
             yield return null;
         }
 
-        Assert.AreEqual(50, Windows("Fluid properties").Length);
-        Assert.AreEqual(50, Windows("Gravity properties").Length);
+        Assert.AreEqual(1, Windows("Fluid properties").Length);
+        Assert.AreEqual(1, Windows("Gravity properties").Length);
+        Assert.AreEqual(1, Windows("Visualisation").Length);
         Assert.LessOrEqual(BodyCount(api), RigidBodies3D.MaxBodies);
         Assert.LessOrEqual(Windows(Warning).Length, 1);
 
@@ -144,6 +145,18 @@ public class BuoyancySceneTests
 
         Assert.AreEqual(bodiesBefore, BodyCount(api), "Closing the windows didn't remove their bodies");
         LogAssert.NoUnexpectedReceived();
+    }
+
+    /// <summary>A properties window can be opened again as soon as it's closed</summary>
+    [UnityTest]
+    public IEnumerator ClosedPropertiesWindow_CanReopen()
+    {
+        windows.CreateGravityWindow();
+        yield return null;
+        Windows("Gravity properties")[0].Close();
+
+        windows.CreateGravityWindow();
+        Assert.AreEqual(1, Windows("Gravity properties").Length);
     }
 
     /// <summary>The same warning asked for twice shows once</summary>
@@ -313,7 +326,7 @@ public class BuoyancySceneTests
         Assume.That(manager.SurfaceHeight - (y + radius), Is.GreaterThan(2 * manager.Spacing), "The fluid is too shallow to hold the body under");
 
         yield return HoldAndMeasure(id, y);
-        Assert.Greater(submerged, 90, "A body under the water isn't reading as under");
+        Assert.Greater(submerged, 99, "A body under the water isn't reading as under");
     }
 
     /// <summary>A body held above the fluid reads close to 0 under</summary>
@@ -324,7 +337,7 @@ public class BuoyancySceneTests
         float radius = manager.settings.bodies[id].bodyRadius;
 
         yield return HoldAndMeasure(id, AboveWater(radius));
-        Assert.Less(submerged, 10, "A body above the water is reading as under");
+        Assert.Less(submerged, 1, "A body above the water is reading as under");
     }
 
     /// <summary>The last reading of HoldAndMeasure</summary>

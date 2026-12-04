@@ -50,20 +50,14 @@ public static class MeshGenerator
         return mesh;
     }
 
-    /// <summary>Flat disc in the XY plane, null for a bad radius or resolution</summary>
+    /// <summary>Flat disc in the XY plane, throws for a bad radius or resolution</summary>
     public static Mesh Circle(float radius, int resolution)
     {
-        if (radius <= 0)
-        {
-            Debug.LogError($"Mesh generator: Mesh can't have radius of {radius}");
-            return null;
-        }
+        if (!(radius > 0))
+            throw new ArgumentOutOfRangeException(nameof(radius), radius, "The radius has to be a number above 0.");
 
         if (resolution <= 0)
-        {
-            Debug.LogError($"Mesh generator: Mesh can't have resolution of {resolution}");
-            return null;
-        }
+            throw new ArgumentOutOfRangeException(nameof(resolution), resolution, "The resolution has to be above 0.");
 
         Vector3[] verticies = new Vector3[4 * resolution + 1];
         int[] triangles = new int[resolution * 12];

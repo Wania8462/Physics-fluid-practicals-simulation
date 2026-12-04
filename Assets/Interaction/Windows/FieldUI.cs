@@ -452,7 +452,7 @@ public class FieldUI : MonoBehaviour
 
     private void OnInputEntered(string text)
     {
-        if (!float.TryParse(text, out float value))
+        if (!float.TryParse(text, out float value) || float.IsNaN(value))
         {
             ShowValue(field.value);
             ShowError(NotANumberMessage);

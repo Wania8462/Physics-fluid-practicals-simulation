@@ -146,6 +146,9 @@ public class SimulationManager : MonoBehaviour
         if (hotkeys && Input.GetKeyDown(KeyCode.R))
             Setup();
 
+        // The first Setup threw, so there's nothing to simulate
+        if (SP == null) return;
+
         if (replacedBuffers.Count > 0)
         {
             ComputeHelper.Release(replacedBuffers);
@@ -338,6 +341,10 @@ public class SimulationManager : MonoBehaviour
     /// <summary>Builds the particles, bodies and buffers from scratch. Also runs when R is pressed</summary>
     internal void Setup()
     {
+        // First, so bad settings throw before anything is replaced
+        Tank tank = Tank;
+        SP = new(-tank.halfSize, tank.halfSize, settings.interactionRadius);
+
         // Old buffers are released next frame, since draws already queued this frame may still use them
         replacedBuffers.AddRange(Buffers.Values);
 
@@ -345,9 +352,6 @@ public class SimulationManager : MonoBehaviour
 
         QualitySettings.maxQueuedFrames = 2;
         Application.targetFrameRate = targetFrameRate;
-
-        Tank tank = Tank;
-        SP = new(-tank.halfSize, tank.halfSize, settings.interactionRadius);
 
         bodies = RigidBodies3D.Build(settings.bodies, spawn, settings.interactionRadius, tank);
         numBodies = bodies.NumBodies;
@@ -416,6 +420,9 @@ public class SimulationManager : MonoBehaviour
     internal void RemoveBody(int id)
     {
         CheckBodyId(id);
+        if (IsScale(id))
+            scaleSlots[Array.IndexOf(scaleSlots, id)] = -1;
+            
         settings.bodies[id] = default;
 
         if (bodies == null) return;
@@ -460,13 +467,6 @@ public class SimulationManager : MonoBehaviour
             throw new InvalidOperationException($"Scale {scale.scale} is already there.");
 
         scaleSlots[scale.scale] = AddBody(scale);
-    }
-
-    /// <summary>Removes a scale</summary>
-    internal void RemoveScale(int scale)
-    {
-        RemoveBody(ScaleSlot(scale));
-        scaleSlots[scale] = -1;
     }
 
     /// <summary>Teleports a body to a new position and holds it still until ReleaseBody</summary>
@@ -601,11 +601,14 @@ public class SimulationManager : MonoBehaviour
         return scaleSlots[scale];
     }
 
+    /// <summary>Whether the body with this id is a placed scale</summary>
+    internal bool IsScale(int id) => Array.IndexOf(scaleSlots, id) >= 0;
+
     /// <summary>Whether there's a body with this id</summary>
     internal bool HasBody(int id) => id >= 0 && id < settings.bodies.Length && !settings.bodies[id].IsEmpty;
 
     /// <summary>Throws if there's no body with this id</summary>
-    private void CheckBodyId(int id)
+    internal void CheckBodyId(int id)
     {
         if (!HasBody(id))
             throw new ArgumentException($"There is no rigid body with id {id}.", nameof(id));
@@ -726,10 +729,6 @@ public class SimulationManager : MonoBehaviour
     {
         if (numParticles == 0)
             Debug.LogWarning("Simulation manager: there are 0 particles. Creating non-existant buffers.");
-
-        // A tiny interactionRadius makes more cells than an int can count
-        if (SP.NumCells <= 0)
-            Debug.LogError($"Simulation manager: grid has {SP.NumCells} cells. interactionRadius is too small for the bounding box, so every neighbour query will read out of range.");
 
         Buffers["Positions"] = ComputeHelper.CreateBuffer(positions);
         Buffers["PrevPositions"] = ComputeHelper.CreateBuffer<float4>(numParticles);

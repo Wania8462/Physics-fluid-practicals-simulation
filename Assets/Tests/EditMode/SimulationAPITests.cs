@@ -413,11 +413,11 @@ public class SimulationAPITests
     }
 
     /// <summary>Moving or measuring a body that isn't there should say there's no such body</summary>
-    [Test, Category("KnownBug")]
+    [Test]
     public void MoveBodyAndBounds_MissingId_ThrowArgumentException()
     {
-        Assert.Throws<ArgumentException>(() => api.MoveBody(999, Vector3.zero), "MoveBody threw the wrong exception");
-        Assert.Throws<ArgumentException>(() => api.GetBodyBounds(999), "GetBodyBounds threw the wrong exception");
+        Assert.Throws<ArgumentException>(() => api.MoveBody(999, Vector3.zero));
+        Assert.Throws<ArgumentException>(() => api.GetBodyBounds(999));
     }
 
     /// <summary>Letting go of a body that isn't there is ignored, its window may have closed mid-drag</summary>
@@ -508,7 +508,7 @@ public class SimulationAPITests
     }
 
     /// <summary>Removing a scale's body directly has to free the scale too, so it can be placed again</summary>
-    [Test, Category("KnownBug")]
+    [Test]
     public void RemoveBody_OfScale_FreesScale()
     {
         api.AddScale(0);

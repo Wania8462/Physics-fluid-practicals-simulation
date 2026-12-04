@@ -169,7 +169,7 @@ public class SimulationAPI : MonoBehaviour
     /// <summary>Removes a scale</summary>
     public void RemoveScale(int scale)
     {
-        manager.RemoveScale(scale);
+        manager.RemoveBody(manager.ScaleSlot(scale));
     }
 
     /// <summary>Lowers the wave dipper into the end of the tank, switched off</summary>
@@ -282,6 +282,7 @@ public class SimulationAPI : MonoBehaviour
     /// <summary>Moves a body, clamped inside the tank, and holds it there. A scale's position is its base's centre</summary>
     public void MoveBody(int id, Vector3 position)
     {
+        manager.CheckBodyId(id);
         bool isScale = manager.settings.bodies[id].shape == BodyShape3D.Scale;
         manager.MoveBody(id, isScale ? ClampScale(position) : manager.PressAgainstWalls(id, position));
     }
@@ -295,6 +296,7 @@ public class SimulationAPI : MonoBehaviour
     /// <summary>Box around a body, ignoring its rotation. Stalls for a GPU readback</summary>
     public Bounds GetBodyBounds(int id)
     {
+        manager.CheckBodyId(id);
         RigidBodySettings3D body = manager.settings.bodies[id];
         Vector3 position = GetBodyPosition(id);
         if (body.shape != BodyShape3D.Scale)

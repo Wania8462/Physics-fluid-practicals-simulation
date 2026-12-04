@@ -33,7 +33,7 @@ public class RenderAPITests
     }
 
     /// <summary>Not a number isn't a scale</summary>
-    [Test, Category("KnownBug")]
+    [Test]
     public void SetNewtonScale_NotANumber_Throws()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => api.SetNewtonScale(float.NaN), "A NaN newton scale was accepted");
