@@ -145,6 +145,17 @@ public class SimulationAPITests
         Assert.IsFalse(manager.paused);
         Assert.AreEqual(0, api.GetSimulationTime());
     }
+
+    /// <summary>Nothing is recorded before it runs, so rewinding stays in the present without pausing</summary>
+    [Test]
+    public void Rewind_NothingRecorded_StaysInPresent()
+    {
+        manager.ToggleRewind();
+        manager.StepHistory(-1);
+
+        Assert.IsFalse(api.IsViewingHistory());
+        Assert.IsFalse(manager.paused);
+    }
     #endregion
 
     #region Spawn position

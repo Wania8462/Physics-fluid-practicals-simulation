@@ -53,6 +53,9 @@ internal class BodyWindows : IDragSource
     /// <summary>Spawns a body with a window to edit its mass, volume, material and shape</summary>
     public void OpenObject()
     {
+        if (windows.WarnIfRewound())
+            return;
+
         if (!api.CanAddBody())
         {
             WarnBodyLimit();
@@ -78,6 +81,7 @@ internal class BodyWindows : IDragSource
         Window window = windows.CreateWindow("New object", fields);
         window.Renamable = true;
         window.Groupable = true;
+        windows.LockWhileRewound(window, Mass, Volume, Density, Shape);
 
         window.FieldChanged += index =>
         {
@@ -110,6 +114,9 @@ internal class BodyWindows : IDragSource
     /// <summary>Spawns the next scale with a window showing its reading</summary>
     public void OpenScale()
     {
+        if (windows.WarnIfRewound())
+            return;
+
         int scale = Array.FindIndex(scaleWindows, window => !window);
         if (scale < 0)
         {
@@ -146,6 +153,10 @@ internal class BodyWindows : IDragSource
 
     public void FindUnderMouse(Ray ray, ref float nearest, ref IDraggable found)
     {
+        // Bodies in earlier frames can't be moved
+        if (api.IsViewingHistory())
+            return;
+
         IEnumerable<int> scales = Enumerable.Range(0, scaleWindows.Length).Where(scale => scaleWindows[scale]).Select(scale => api.GetScaleBodyId(scale));
 
         foreach (int body in scales.Concat(objectWindows.Select(open => open.body)))
@@ -164,10 +175,10 @@ internal class BodyWindows : IDragSource
         windows.CreateWarningWindow($"Can't spawn more than {RigidBodies3D.MaxBodies} objects.\nRemove something before spawning more.");
     }
 
-    /// <summary>Greys out the spawn buttons while there's no room for another object or scale. Clicking one still opens a warning saying why</summary>
+    /// <summary>Greys out the spawn buttons while there's no room for another object or scale, or an earlier frame is shown. Clicking one still opens a warning saying why</summary>
     private void UpdateSpawnButtons()
     {
-        bool bodyRoom = api.CanAddBody();
+        bool bodyRoom = api.CanAddBody() && !api.IsViewingHistory();
         bool scaleRoom = bodyRoom && Array.Exists(scaleWindows, window => !window);
 
         foreach (CanvasGroup fade in objectButtons)
@@ -223,7 +234,8 @@ internal class BodyWindows : IDragSource
         }
 
         public Vector3 Position => api.GetBodyPosition(id);
-        public bool Removed => !api.HasBody(id);
+        /// <summary>Rewinding lets go of it too</summary>
+        public bool Removed => !api.HasBody(id) || api.IsViewingHistory();
         public Vector3 Hold(Ray ray, float distance) => ray.GetPoint(distance);
         public void MoveTo(Vector3 target) => api.MoveBody(id, target);
         public void Release() => api.ReleaseBody(id);

@@ -42,7 +42,7 @@ public struct SimulationSettings3D
 }
 
 /// <summary>Runs the fluid and rigid body simulation on the GPU</summary>
-public class SimulationManager : MonoBehaviour
+public partial class SimulationManager : MonoBehaviour
 {
     [Header("Simulation")]
     [SerializeField] internal bool paused;
@@ -89,7 +89,7 @@ public class SimulationManager : MonoBehaviour
     public Tank Tank => spawn.GetTank(particleRadius);
     /// <summary>Height of the top of the fluid as spawned</summary>
     public float SurfaceHeight => spawn.SurfaceHeight;
-    /// <summary>Sim seconds simulated so far, which stops while paused</summary>
+    /// <summary>Sim seconds simulated so far, which stops while paused. While rewound, the time of the frame shown</summary>
     public float SimulationTime { get; private set; }
     /// <summary>Sim seconds one step advances</summary>
     private float StepTime => useRealDeltaTime ? Time.deltaTime : 1 / fakeFramerate;
@@ -156,12 +156,17 @@ public class SimulationManager : MonoBehaviour
             BuffersChanged?.Invoke(this);
         }
 
+        // Space resumes or pauses, which while rewound plays forward to the present or holds the frame
         if (hotkeys && Input.GetKeyDown(KeyCode.Space))
-            paused = !paused;
+            SetPaused(!paused);
 
-        if (!paused || hotkeys && Input.GetKeyDown(KeyCode.RightArrow))
+        // B rewinds and the arrows step through earlier frames. Right in the present still steps a paused simulation
+        bool historyKeyUsed = hotkeys && HistoryKeys();
+
+        if (history.Viewing)
+            PlayHistory(Time.unscaledDeltaTime);
+        else if (!paused || !historyKeyUsed && hotkeys && Input.GetKeyDown(KeyCode.RightArrow))
             SimulationStep();
-
         else if (hotkeys && Input.GetKeyDown(KeyCode.PageDown))
         {
             for (int i = 0; i < 10; i++)
@@ -266,6 +271,8 @@ public class SimulationManager : MonoBehaviour
         Dispatch("CalculateVelocity", threadGroups);
         Dispatch("ViscosityAndCohesion", threadGroups);
         Dispatch("ApplySmoothedVelocities", threadGroups);
+
+        RecordHistory();
     }
 
     /// <summary>Reorders the particles by grid cell, so neighbours are close in memory</summary>
@@ -345,6 +352,9 @@ public class SimulationManager : MonoBehaviour
         Tank tank = Tank;
         SP = new(-tank.halfSize, tank.halfSize, settings.interactionRadius);
 
+        // The rewound frames are of the old particles. The present is thrown away too, so there's nothing to go back to
+        ForgetHistory();
+
         // Old buffers are released next frame, since draws already queued this frame may still use them
         replacedBuffers.AddRange(Buffers.Values);
 
@@ -410,6 +420,7 @@ public class SimulationManager : MonoBehaviour
 
         if (bodies == null) return id;
 
+        BodiesChanging();
         ReadBodyStates();
         RigidBodies3D.AddBody(bodies, body, id, spawn);
         RebuildBodies();
@@ -427,6 +438,7 @@ public class SimulationManager : MonoBehaviour
 
         if (bodies == null) return;
 
+        BodiesChanging();
         ReadBodyStates();
         RigidBodies3D.RemoveBody(bodies, id);
         RebuildBodies();
@@ -449,6 +461,7 @@ public class SimulationManager : MonoBehaviour
 
         if (bodies == null) return;
 
+        BodiesChanging();
         ReadBodyStates();
         RigidBodyState3D state = bodies.states[bodies.inspectorIndices.IndexOf(id)];
 
@@ -473,6 +486,9 @@ public class SimulationManager : MonoBehaviour
     internal void MoveBody(int id, float3 position)
     {
         CheckBodyId(id);
+
+        // Earlier frames can only be watched
+        if (history.Viewing) return;
 
         // The first move of a drag and moves while paused don't count towards a throw
         float3 frameVelocity = heldBody == id && !paused ? (position - settings.bodies[id].bodyPosition) / StepTime : float3.zero;
@@ -527,6 +543,9 @@ public class SimulationManager : MonoBehaviour
         float3 velocity = heldVelocity;
         heldBody = -1;
         heldVelocity = float3.zero;
+
+        // The present is put back as it was, so it stays where it was let go
+        if (history.Viewing) return;
 
         // Its window may have closed mid-drag
         if (!HasBody(id) || bodies == null || bodies.properties[bodies.inspectorIndices.IndexOf(id)].invMass == 0) return;
@@ -698,9 +717,11 @@ public class SimulationManager : MonoBehaviour
         compute.SetInt("numParticles", numParticles);
         UpdateComputeSettings();
 
-        float3 innerHalfSize = Tank.innerHalfSize;
+        Tank tank = Tank;
+        float3 innerHalfSize = tank.innerHalfSize;
         compute.SetVector("realHalfBoundSize", new Vector4(innerHalfSize.x, innerHalfSize.y, innerHalfSize.z));
         compute.SetFloat("particleRadius", particleRadius);
+        compute.SetVector("historyHalfSize", new Vector4(tank.halfSize.x, tank.halfSize.y, tank.halfSize.z));
 
         compute.SetInt("numCells", SP.NumCells);
         compute.SetVector("offset", new(SP.offset.x, SP.offset.y, SP.offset.z, 0));
@@ -747,6 +768,10 @@ public class SimulationManager : MonoBehaviour
         Buffers["SortedVelocities"] = ComputeHelper.CreateBuffer<float4>(numParticles);
 
         Buffers["DepthColumnSums"] = ComputeHelper.CreateBuffer<float>(DepthMeters.MaxMeters);
+
+        Buffers["PackedPositions"] = ComputeHelper.CreateBuffer<uint2>(numParticles);
+        Buffers["LivePositions"] = ComputeHelper.CreateBuffer<float4>(numParticles);
+        Buffers["LiveVelocities"] = ComputeHelper.CreateBuffer<float4>(numParticles);
 
         RigidBodies3D.CreateBuffers(Buffers, bodies, SP.NumCells);
     }

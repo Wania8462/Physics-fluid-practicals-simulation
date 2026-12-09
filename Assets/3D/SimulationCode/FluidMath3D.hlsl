@@ -47,6 +47,20 @@ float3 WallDensityGradient(float3 x, float radius)
     return 315.0 / (256.0 * radius) * y * y * y * y;
 }
 
+// A position in 8 bytes for the rewind history: each axis as 16 bits across the box, x and y in .x, z in .y.
+// Matches FluidMath3D.PackPosition
+uint2 PackPosition(float3 position, float3 halfSize)
+{
+    uint3 q = (uint3)round(saturate((position + halfSize) / (2.0 * halfSize)) * 65535.0);
+    return uint2(q.x | (q.y << 16), q.z);
+}
+
+float3 UnpackPosition(uint2 packed, float3 halfSize)
+{
+    float3 q = float3(packed.x & 0xFFFF, packed.x >> 16, packed.y & 0xFFFF);
+    return q / 65535.0 * (2.0 * halfSize) - halfSize;
+}
+
 float DistanceSq(float4 p1, float4 p2)
 {
     float3 d = p2.xyz - p1.xyz;

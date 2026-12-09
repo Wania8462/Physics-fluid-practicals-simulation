@@ -31,7 +31,8 @@ public class DepthMeters
     private float time;
     private float nextSample;
     private bool readbackPending;
-    private bool moved;
+    /// <summary>A meter moved or another frame was shown, so the readings are out of date</summary>
+    private bool stale;
 
     /// <summary>Goes up whenever a reading changes</summary>
     public int Revision { get; private set; }
@@ -43,6 +44,8 @@ public class DepthMeters
         this.manager = manager;
         manager.StepStarting += dt => time += dt;
         manager.StepFinished += RequestSample;
+        // Earlier frames are measured but not recorded, their time is already in the history
+        manager.HistoryFrameShown += () => stale = true;
     }
 
     /// <summary>Puts a meter in the middle of the tank</summary>
@@ -50,7 +53,7 @@ public class DepthMeters
     {
         CheckRange(meter);
         meters[meter] = new Meter { depth = manager.SurfaceHeight + manager.Tank.halfSize.y };
-        moved = true;
+        stale = true;
     }
 
     /// <summary>Removes a meter. Removing one that isn't out does nothing</summary>
@@ -73,7 +76,7 @@ public class DepthMeters
         float3 limit = manager.Tank.halfSize - ColumnHalfWidth;
         moving.x = Mathf.Clamp(x, -limit.x, limit.x);
         moving.z = Mathf.Clamp(z, -limit.z, limit.z);
-        moved = true;
+        stale = true;
     }
 
     /// <summary>The middle of the meter's ray, halfway up the tank</summary>
@@ -104,20 +107,20 @@ public class DepthMeters
         return result;
     }
 
-    /// <summary>Asks for the particles when a sample is due, or to update a meter that moved while paused</summary>
+    /// <summary>Asks for the particles when a sample is due, or to update the readings while paused after a meter moved or another frame was shown</summary>
     private void RequestSample()
     {
         if (readbackPending || System.Array.TrueForAll(meters, meter => meter == null))
             return;
 
         bool due = time >= nextSample;
-        if (!due && !moved)
+        if (!due && !stale)
             return;
 
         if (due)
             nextSample = time + SampleInterval;
 
-        moved = false;
+        stale = false;
         readbackPending = true;
         float sampleTime = time;
 

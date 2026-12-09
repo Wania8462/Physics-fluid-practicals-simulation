@@ -31,6 +31,10 @@
 #pragma kernel ResolveBodyCollisions
 #pragma kernel MeasureSubmergedBody
 #pragma kernel MeasureDepthColumns
+#pragma kernel PackPositions
+#pragma kernel UnpackPositions
+#pragma kernel SaveLiveState
+#pragma kernel RestoreLiveState
 
 #include "FluidMath3D.hlsl"
 #include "RigidBodyMath3D.hlsl"
@@ -560,6 +564,52 @@ void MeasureDepthColumns (uint3 threadId : SV_GroupThreadID)
 
     if (t < MaxDepthMeters)
         DepthColumnSums[t] = depthPartials[0][t];
+}
+
+// ---------- Rewind history ----------
+// Positions packed to 8 bytes each, read back for the history or uploaded from it
+RWStructuredBuffer<uint2> PackedPositions;
+StructuredBuffer<uint2> PackedPositionsRO;
+// The present while earlier frames are shown, put back on returning to it
+RWStructuredBuffer<float4> LivePositions;
+RWStructuredBuffer<float4> LiveVelocities;
+StructuredBuffer<float4> LivePositionsRO;
+StructuredBuffer<float4> LiveVelocitiesRO;
+// Half the box the packed positions span
+float4 historyHalfSize;
+
+[numthreads(64,1,1)]
+void PackPositions (uint3 id : SV_DispatchThreadID)
+{
+    if (id.x >= numParticles) return;
+
+    PackedPositions[id.x] = PackPosition(PositionsRO[id.x].xyz, historyHalfSize.xyz);
+}
+
+[numthreads(64,1,1)]
+void UnpackPositions (uint3 id : SV_DispatchThreadID)
+{
+    if (id.x >= numParticles) return;
+
+    Positions[id.x] = float4(UnpackPosition(PackedPositionsRO[id.x], historyHalfSize.xyz), 0);
+}
+
+[numthreads(64,1,1)]
+void SaveLiveState (uint3 id : SV_DispatchThreadID)
+{
+    if (id.x >= numParticles) return;
+
+    LivePositions[id.x] = PositionsRO[id.x];
+    LiveVelocities[id.x] = VelocitiesRO[id.x];
+}
+
+[numthreads(64,1,1)]
+void RestoreLiveState (uint3 id : SV_DispatchThreadID)
+{
+    if (id.x >= numParticles) return;
+
+    Positions[id.x] = LivePositionsRO[id.x];
+    Velocities[id.x] = LiveVelocitiesRO[id.x];
 }
 
 // ---------- Rigid bodies ----------

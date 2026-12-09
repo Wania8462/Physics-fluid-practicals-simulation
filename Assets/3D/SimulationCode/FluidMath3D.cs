@@ -45,6 +45,26 @@ public static class FluidMath3D
         => (phase + 2 * math.PI * frequency * deltaTime) % (2 * math.PI);
     #endregion
 
+    #region History
+    /// <summary>Largest value one packed axis holds</summary>
+    private const float PackedAxisMax = 65535;
+
+    /// <summary>A position in 8 bytes: each axis as 16 bits across the box, x and y in the first uint, z in the second. Matches PackPosition in FluidMath3D.hlsl</summary>
+    /// <param name="halfSize">Half the box the position is clamped into</param>
+    public static uint2 PackPosition(float3 position, float3 halfSize)
+    {
+        uint3 q = (uint3)math.round(math.saturate((position + halfSize) / (2 * halfSize)) * PackedAxisMax);
+        return new uint2(q.x | (q.y << 16), q.z);
+    }
+
+    /// <summary>Undoes PackPosition. Off by at most half of 2 * halfSize / 65535 on each axis</summary>
+    public static float3 UnpackPosition(uint2 packed, float3 halfSize)
+    {
+        float3 q = new(packed.x & 0xFFFF, packed.x >> 16, packed.y & 0xFFFF);
+        return q / PackedAxisMax * (2 * halfSize) - halfSize;
+    }
+    #endregion
+
     /// <summary>The vector, shortened to maxLength if it's longer</summary>
     public static float3 ClampLength(float3 vector, float maxLength)
         => math.normalizesafe(vector) * math.min(math.length(vector), maxLength);

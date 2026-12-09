@@ -93,6 +93,8 @@ public class Window : MonoBehaviour
     public event Action<Window> DroppedOn;
 
     private readonly HashSet<int> changed = new();
+    /// <summary>Fields greyed out and not editable</summary>
+    private readonly HashSet<int> lockedFields = new();
     private bool closing;
     /// <summary>Closed and shrinking away, or about to</summary>
     internal bool IsClosing => closing;
@@ -414,6 +416,7 @@ public class Window : MonoBehaviour
                     changed.Add(index);
             };
             fieldUIs.Add(ui);
+            ApplyLock(i);
         }
 
         LayoutFields();
@@ -446,6 +449,40 @@ public class Window : MonoBehaviour
     public bool IsFieldVisible(int index)
     {
         return fieldUIs[index].gameObject.activeInHierarchy;
+    }
+
+    /// <summary>Greys out fields so they can't be edited, or lets them be edited again. Kept when the fields are rebuilt</summary>
+    public void SetFieldsInteractable(bool interactable, params int[] indices)
+    {
+        foreach (int index in indices)
+        {
+            if (interactable)
+                lockedFields.Remove(index);
+            else
+                lockedFields.Add(index);
+
+            if (index < fieldUIs.Count)
+                ApplyLock(index);
+        }
+    }
+
+    /// <summary>Whether the field can be edited</summary>
+    public bool IsFieldInteractable(int index) => !lockedFields.Contains(index);
+
+    private void ApplyLock(int index)
+    {
+        GameObject ui = fieldUIs[index].gameObject;
+        bool locked = lockedFields.Contains(index);
+
+        // Nothing to do for a field that was never locked
+        if (!ui.TryGetComponent(out CanvasGroup group))
+        {
+            if (!locked) return;
+            group = ui.AddComponent<CanvasGroup>();
+        }
+
+        group.interactable = !locked;
+        group.alpha = locked ? WindowManager.GreyedAlpha : 1;
     }
 
     /// <summary>Doesn't raise FieldChanged</summary>

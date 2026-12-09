@@ -131,4 +131,38 @@ public class FluidMathTests
         Assert.AreEqual(0, math.length(FluidMath3D.ClampLength(new float3(1, 0, 0), 0)), Tolerance);
     }
     #endregion
+
+    #region History
+    private static readonly float3 HistoryHalfSize = new(100, 50, 25);
+
+    /// <summary>Packing keeps each axis within half of its 16-bit step</summary>
+    [TestCase(0, 0, 0)]
+    [TestCase(12.345f, -7.89f, 3.21f)]
+    [TestCase(-99.9f, 49.9f, -24.9f)]
+    public void PackPosition_RoundTrip_WithinHalfAStep(float x, float y, float z)
+    {
+        float3 position = new(x, y, z);
+        float3 unpacked = FluidMath3D.UnpackPosition(FluidMath3D.PackPosition(position, HistoryHalfSize), HistoryHalfSize);
+        float3 halfStep = HistoryHalfSize / 65535;
+
+        Assert.IsTrue(math.all(math.abs(unpacked - position) <= halfStep * 1.01f), $"{position} came back as {unpacked}");
+    }
+
+    /// <summary>The box's corners come back exactly</summary>
+    [Test]
+    public void PackPosition_Corners_Exact()
+    {
+        Assert.AreEqual(-HistoryHalfSize, FluidMath3D.UnpackPosition(FluidMath3D.PackPosition(-HistoryHalfSize, HistoryHalfSize), HistoryHalfSize));
+        Assert.AreEqual(HistoryHalfSize, FluidMath3D.UnpackPosition(FluidMath3D.PackPosition(HistoryHalfSize, HistoryHalfSize), HistoryHalfSize));
+    }
+
+    /// <summary>A position outside the box is kept at its wall</summary>
+    [Test]
+    public void PackPosition_Outside_ClampedToBox()
+    {
+        float3 unpacked = FluidMath3D.UnpackPosition(FluidMath3D.PackPosition(new float3(500, -500, 0), HistoryHalfSize), HistoryHalfSize);
+        Assert.AreEqual(HistoryHalfSize.x, unpacked.x, Tolerance);
+        Assert.AreEqual(-HistoryHalfSize.y, unpacked.y, Tolerance);
+    }
+    #endregion
 }

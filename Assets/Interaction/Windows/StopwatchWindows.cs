@@ -61,7 +61,7 @@ internal class StopwatchWindows
         if (buttons.selected == StartStopButton)
         {
             if (stopwatch.running)
-                stopwatch.counted += now - stopwatch.startedAt;
+                stopwatch.counted += Elapsed(stopwatch, now);
             else
                 stopwatch.startedAt = now;
 
@@ -85,7 +85,10 @@ internal class StopwatchWindows
             return;
 
         Field time = stopwatch.window.fields[StopwatchTime];
-        time.value = stopwatch.counted + (stopwatch.running ? api.GetSimulationTime() - stopwatch.startedAt : 0);
+        time.value = stopwatch.counted + (stopwatch.running ? Elapsed(stopwatch, api.GetSimulationTime()) : 0);
         stopwatch.window.SetField(StopwatchTime, time);
     }
+
+    /// <summary>Time since it last started. Rewinding to before then counts as none</summary>
+    private static float Elapsed(Stopwatch stopwatch, float now) => System.Math.Max(0, now - stopwatch.startedAt);
 }

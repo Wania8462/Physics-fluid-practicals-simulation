@@ -45,16 +45,22 @@ public class SimulationAPI : MonoBehaviour
         return simLength / lengthScale;
     }
 
-    /// <summary>Simulation seconds run so far, which stop while paused</summary>
+    /// <summary>Simulation seconds run so far, which stop while paused. While rewound, the time of the frame shown</summary>
     public float GetSimulationTime()
     {
         return manager.SimulationTime;
     }
 
-    /// <summary>Pauses or resumes the simulation</summary>
+    /// <summary>Pauses or resumes the simulation. Resuming while rewound plays forward to the present first</summary>
     public void SetPaused(bool paused)
     {
-        manager.paused = paused;
+        manager.SetPaused(paused);
+    }
+
+    /// <summary>Whether an earlier frame is shown. It can be measured, but nothing in the tank can be changed</summary>
+    public bool IsViewingHistory()
+    {
+        return manager.ViewingHistory;
     }
 
     /// <summary>Gravity in m/s², positive downwards</summary>
@@ -283,6 +289,8 @@ public class SimulationAPI : MonoBehaviour
     public void MoveBody(int id, Vector3 position)
     {
         manager.CheckBodyId(id);
+        if (manager.ViewingHistory) return;
+
         bool isScale = manager.settings.bodies[id].shape == BodyShape3D.Scale;
         manager.MoveBody(id, isScale ? ClampScale(position) : manager.PressAgainstWalls(id, position));
     }

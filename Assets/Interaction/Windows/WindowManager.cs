@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
@@ -42,6 +43,7 @@ public class WindowManager : MonoBehaviour
     internal const float GreyedAlpha = 0.4f;
 
     internal const string LowFrameRateMessage = "The frame rate is low.\nTry a lower performance level in Settings.";
+    internal const string RewoundMessage = "Earlier frames can only be watched.\nPress Space to play on to the present.";
     private readonly FrameRateMonitor frameRate = new();
 
     private BodyWindows bodies;
@@ -49,6 +51,11 @@ public class WindowManager : MonoBehaviour
     private RulerWindows rulers;
     private StopwatchWindows stopwatches;
     private MouseDragger dragger;
+
+    /// <summary>Fields that change the simulation, locked while an earlier frame is shown</summary>
+    private readonly List<(Window window, int[] fields)> simulationFields = new();
+    /// <summary>Whether the fields are locked for rewinding right now</summary>
+    private bool fieldsLocked;
 
     // Inspector settings the window classes read
     internal float DepthRayGrabSize => depthRayGrabSize;
@@ -83,6 +90,7 @@ public class WindowManager : MonoBehaviour
 
     private void Update()
     {
+        LockFieldsWhileRewound();
         CheckFrameRate(Time.unscaledDeltaTime);
         bodies.Update();
         depthMeters.Update();
@@ -97,6 +105,37 @@ public class WindowManager : MonoBehaviour
         // Still ticked at the lowest level so the monitor stays current, but there's nothing lower to suggest
         if (frameRate.Tick(frameSeconds) && AppSettings.performace != Performace.Low)
             CreateWarningWindow(LowFrameRateMessage);
+    }
+
+    /// <summary>Locks fields that change the simulation while an earlier frame is shown, and unlocks them back in the present</summary>
+    private void LockFieldsWhileRewound()
+    {
+        bool viewing = api.IsViewingHistory();
+        if (viewing == fieldsLocked)
+            return;
+
+        fieldsLocked = viewing;
+        foreach ((Window window, int[] fields) in simulationFields)
+            window.SetFieldsInteractable(!viewing, fields);
+    }
+
+    /// <summary>These fields change the simulation, so they're locked while an earlier frame is shown</summary>
+    internal void LockWhileRewound(Window window, params int[] fields)
+    {
+        simulationFields.Add((window, fields));
+        window.SetFieldsInteractable(!fieldsLocked, fields);
+        window.Closed += () => simulationFields.RemoveAll(entry => entry.window == window);
+    }
+
+    /// <summary>Warns that nothing can be added while an earlier frame is shown</summary>
+    /// <returns>Whether an earlier frame is shown</returns>
+    internal bool WarnIfRewound()
+    {
+        if (!api.IsViewingHistory())
+            return false;
+
+        CreateWarningWindow(RewoundMessage);
+        return true;
     }
 
     /// <summary>A clicked window comes to the front</summary>
@@ -216,6 +255,7 @@ public class WindowManager : MonoBehaviour
             api.SetDensity(window.fields[0].value);
             api.SetViscosity(window.fields[1].value);
         };
+        LockWhileRewound(window, 0, 1);
     }
 
     /// <summary>Window to edit gravity</summary>
@@ -235,6 +275,7 @@ public class WindowManager : MonoBehaviour
             });
 
         window.FieldChanged += _ => api.SetGravity(window.fields[0].value);
+        LockWhileRewound(window, 0);
     }
 
     /// <summary>Toggles for which force arrows and values are drawn, and the depth lines</summary>
@@ -291,7 +332,7 @@ public class WindowManager : MonoBehaviour
     /// <summary>Puts the dipper in the tank, with a window to switch it on and set its frequency and amplitude</summary>
     public void CreateWaveWindow()
     {
-        if (waveWindow)
+        if (waveWindow || WarnIfRewound())
             return;
 
         const int On = 0, Frequency = 1, Amplitude = 2;
@@ -307,6 +348,7 @@ public class WindowManager : MonoBehaviour
 
         Apply();
         window.FieldChanged += _ => Apply();
+        LockWhileRewound(window, On, Frequency, Amplitude);
 
         window.Closed += () =>
         {
