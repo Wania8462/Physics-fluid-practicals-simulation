@@ -16,7 +16,6 @@ public enum Theme
 
 public enum Units
 {
-    UK,
     Metric,
     Imperial
 }
@@ -38,7 +37,7 @@ public static class AppSettings
 
     internal const Performace DefaultPerformance = Performace.Medium;
     internal const Theme DefaultTheme = Theme.Dark;
-    internal const Units DefaultUnits = Units.UK;
+    internal const Units DefaultUnits = Units.Metric;
     internal const ColorblindFilter DefaultColorblindFilter = ColorblindFilter.None;
 
     // TEMPORARY: the property is only here to put breakpoints on. Turn it back into a plain field afterwards

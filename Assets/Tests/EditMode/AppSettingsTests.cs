@@ -71,7 +71,7 @@ public class AppSettingsTests
         SetAllAwayFromDefault();
         AppSettings.Save();
         AppSettings.performace = Performace.Low;
-        AppSettings.units = Units.UK;
+        AppSettings.units = Units.Metric;
 
         AppSettings.Load();
         Assert.AreEqual(Performace.High, AppSettings.performace);
