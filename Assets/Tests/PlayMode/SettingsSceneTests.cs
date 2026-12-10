@@ -17,8 +17,8 @@ public class SettingsSceneTests
     [UnitySetUp]
     public IEnumerator LoadSettings()
     {
-        savedUnits = PlayerPrefs.GetString(AppSettings.UnitsKey, null);
-        savedPerformance = PlayerPrefs.GetString(AppSettings.PerformanceKey, null);
+        savedUnits = SavedValue(AppSettings.UnitsKey);
+        savedPerformance = SavedValue(AppSettings.PerformanceKey);
         units = AppSettings.units;
         performance = AppSettings.performace;
         yield return LoadScene("SettingsScene");
@@ -33,6 +33,9 @@ public class SettingsSceneTests
         AppSettings.units = units;
         AppSettings.performace = performance;
     }
+
+    /// <summary>The saved value, or null if nothing is saved. GetString with a null default returns "" instead</summary>
+    private static string SavedValue(string key) => PlayerPrefs.HasKey(key) ? PlayerPrefs.GetString(key) : null;
 
     private static void RestoreKey(string key, string value)
     {

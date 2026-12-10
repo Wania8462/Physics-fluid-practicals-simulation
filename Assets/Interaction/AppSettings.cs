@@ -36,18 +36,37 @@ public static class AppSettings
     internal const string UnitsKey = "Settings.Units";
     internal const string ColorblindFilterKey = "Settings.ColorblindFilter";
 
-    internal const Performace DefaultPerformance = Performace.Low;
+    internal const Performace DefaultPerformance = Performace.Medium;
     internal const Theme DefaultTheme = Theme.Dark;
     internal const Units DefaultUnits = Units.UK;
     internal const ColorblindFilter DefaultColorblindFilter = ColorblindFilter.None;
 
-    public static Performace performace = DefaultPerformance;
+    // TEMPORARY: the property is only here to put breakpoints on. Turn it back into a plain field afterwards
+    private static Performace _performace = DefaultPerformance;
+    public static Performace performace
+    {
+        get => _performace;
+        set => _performace = value;
+    }
     public static Theme theme = DefaultTheme;
     public static Units units = DefaultUnits;
     public static ColorblindFilter colorblindFilter = DefaultColorblindFilter;
 
-    /// <summary>Reads the saved settings. A missing or unreadable one goes back to its default</summary>
+    /// <summary>Loads the saved settings when the app starts. The editor starts from the defaults instead</summary>
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void LoadOnStart()
+    {
+#if UNITY_EDITOR
+        performace = DefaultPerformance;
+        theme = DefaultTheme;
+        units = DefaultUnits;
+        colorblindFilter = DefaultColorblindFilter;
+#else
+        Load();
+#endif
+    }
+
+    /// <summary>Reads the saved settings. A missing or unreadable one goes back to its default</summary>
     public static void Load()
     {
         performace = Read(PerformanceKey, DefaultPerformance);
